@@ -8,6 +8,14 @@ town of its own.
 Built in Godot 4 (GDScript), released on Google Play. Roughly 18–24 months of
 part-time work across eight milestones.
 
+## Play it
+
+**Android:** [download the demo APK](releases/rags-0.1-debug.apk) (26 MB) —
+copy it to your phone and tap it. It is a debug build, so Android warns that
+the developer is unknown; that is expected. Android 7 and up, arm64.
+
+**Desktop:** open `godot/project.godot` in Godot 4.8 and press F5.
+
 ## What's in here
 
 ```

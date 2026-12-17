@@ -23,6 +23,9 @@ const ACTIONS := {
 	"sneak": [KEY_SHIFT],
 	"throw_pebble": [KEY_Q],
 	"interact": [KEY_SPACE, KEY_E],
+	# Opens the test menu, in builds that have one. On a phone, three taps
+	# in the top-left corner do the same.
+	"debug_menu": [KEY_F1],
 }
 
 ## Below this, a held direction counts as nothing. Keys are all-or-nothing so

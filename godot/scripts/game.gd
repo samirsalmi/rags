@@ -35,6 +35,10 @@ var caught_timer := 0.0
 var times_caught := 0
 var won := false
 
+## Test-menu only: guards cannot see you at all. Lets a playtester walk
+## straight to the part they are checking without replaying the stealth.
+var ghost := false
+
 var pebble_active := false
 var pebble_from := Vector2.ZERO
 var pebble_to := Vector2.ZERO
@@ -61,6 +65,7 @@ func _ready() -> void:
 	_build_overlay()
 	_build_camera()
 	_build_hud()
+	_build_debug_menu()
 
 
 func _build_background() -> void:
@@ -119,6 +124,22 @@ func _build_hud() -> void:
 	_hud = preload("res://scripts/hud.gd").new()
 	_hud.game = self
 	add_child(_hud)
+
+
+## Let the test menu redraw the HUD after it changes state behind its back.
+func refresh_hud() -> void:
+	_hud.refresh()
+
+
+## Only in a debug build or an export tagged "test_menu". In a Play release
+## the node is never created, so there is nothing to stumble into.
+func _build_debug_menu() -> void:
+	var script: GDScript = preload("res://scripts/debug_menu.gd")
+	if not script.is_enabled():
+		return
+	var menu: Node = script.new()
+	menu.game = self
+	add_child(menu)
 
 
 func _process(delta: float) -> void:
@@ -222,7 +243,7 @@ func _step_guards(delta: float) -> void:
 	var closest := 0.0
 
 	for g in guards:
-		var sees := g.can_see(player.tile_pos, player.is_hiding(), vision_range)
+		var sees := g.can_see(player.tile_pos, player.is_hiding() or ghost, vision_range)
 		if sees and MapData.in_yard(player.tile_pos):
 			last_seen_in_yard = elapsed
 			if player.has_deed and alarm_timer > 0.0:
@@ -352,7 +373,7 @@ func begin_change(to_worker: bool) -> void:
 
 func _anyone_sees() -> bool:
 	for g in guards:
-		if g.can_see(player.tile_pos, player.is_hiding(), vision_range):
+		if g.can_see(player.tile_pos, player.is_hiding() or ghost, vision_range):
 			return true
 	return false
 
@@ -379,8 +400,86 @@ func _win() -> void:
 	_hud.show_win(elapsed, times_caught)
 
 
-## The hidden test menu will call this. Milestone 1 of the production plan
-## wants it in from the start, so a playtester never replays from scratch.
+# --- the test menu calls these ---
+#
+# The production plan wants a test menu from the demo onward, so that nobody
+# has to replay twenty minutes to check one thing. Everything below exists to
+# put the game into a given state in one tap.
+
+## Put Bram somewhere, without caring what is in the way.
+func debug_teleport(to: Vector2) -> void:
+	player.tile_pos = to
+	player.leave_hiding()
+	suspicion = 0.0
+
+
 func debug_grant_coat() -> void:
 	player.pick_up_coat()
 	_hud.refresh()
+
+
+## Hand over the deed without the theft, or take it back again.
+func debug_set_deed(held: bool) -> void:
+	player.has_deed = held
+	if not held:
+		alarm_timer = 0.0
+		player.wanted = false
+	_hud.refresh()
+
+
+## Skip the wait and let the merchant notice right now.
+func debug_trigger_alarm() -> void:
+	if not player.has_deed:
+		player.has_deed = true
+	alarm_timer = 0.01
+	_hud.refresh()
+
+
+## Put the whole town on edge, as an unwitnessed theft does.
+func debug_set_alert(on: bool) -> void:
+	alert_timer = Tuning.ALERT_TIME if on else 0.0
+
+
+## Name the blue coat as the thief's, which is the hard half of the level.
+func debug_set_wanted(on: bool) -> void:
+	player.wanted = on
+	_hud.refresh()
+
+
+func debug_set_suspicion(value: float) -> void:
+	suspicion = clampf(value, 0.0, 1.0)
+
+
+## Back to the opening state, without quitting.
+func debug_restart() -> void:
+	player.reset_after_caught()
+	player.owns_worker_coat = false
+	player.outfit = Player.Outfit.RAGS
+	player.hood_up = true
+	player.sneaking = false
+	suspicion = 0.0
+	alarm_timer = 0.0
+	alert_timer = 0.0
+	witnessed = false
+	last_seen_in_yard = -99.0
+	caught_timer = 0.0
+	times_caught = 0
+	elapsed = 0.0
+	won = false
+	pebble_active = false
+	for g in guards:
+		g.reset()
+	_hud.clear_flash()
+	_hud.set_sneak(false)
+	_hud.hide_win()
+	_hud.refresh()
+
+
+## A one-line summary for the test menu to show.
+func debug_state_line() -> String:
+	return "t=%ds  caught=%d  sus=%.2f  %s%s%s" % [
+		int(elapsed), times_caught, suspicion,
+		"deed " if player.has_deed else "",
+		"wanted " if player.wanted else "",
+		"alert" if alert_timer > 0.0 else "",
+	]

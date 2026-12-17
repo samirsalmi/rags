@@ -231,3 +231,7 @@ func show_win(seconds: float, caught: int) -> void:
 		+ "valley is still in the Ledger's hands."
 	) % [mins, secs, caught, "" if caught == 1 else "s"]
 	_win_panel.visible = true
+
+
+func hide_win() -> void:
+	_win_panel.visible = false

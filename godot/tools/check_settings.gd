@@ -20,7 +20,7 @@ const WANT := {
 
 const EXPECTED_ACTIONS := [
 	"move_left", "move_right", "move_up", "move_down",
-	"sneak", "throw_pebble", "interact",
+	"sneak", "throw_pebble", "interact", "debug_menu",
 ]
 
 var _bad := 0

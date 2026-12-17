@@ -52,6 +52,7 @@ scripts/
   world_overlay.gd   Vision cones, items, pebble, suspicion meter
   game.gd            The rules: suspicion, the alarm, caught, won
   hud.gd             Touch joystick, buttons, toasts
+  debug_menu.gd      The test menu — debug builds only
 tests/
   check_level.gd     The plan's automatic checks — see below
 tools/
@@ -85,6 +86,27 @@ west gate is walkable end to end, that every guard can complete its patrol
 loop, that all three haystacks are reachable, and that the chest is inside the
 yard while the coat is outside it — which is what makes the disguise the point
 of the level rather than decoration. Exits non-zero on failure, ready for CI.
+
+## The test menu
+
+Open it with **F1**, or by tapping the **top-left corner three times** within a
+second. It pauses the game while it is open.
+
+- **Go to** — the west gate, the coat, outside the yard, the yard chest
+- **Give** — the coat, the coat already worn, the deed, or take the deed back
+- **Make something happen** — alarm now, put the town on edge or calm it,
+  make the guards hunt the blue coat, fill or clear suspicion
+- **Cheats** — invisible to guards
+- **Restart the demo**
+
+It shows a live state line at the top: elapsed time, times caught, suspicion,
+and whether you hold the deed, are wanted, or the town is on edge.
+
+**It is not in a release build.** `debug_menu.gd` is only instantiated when
+`OS.is_debug_build()` is true, or when the export carries the custom feature
+tag `test_menu`. A Play Store release has neither, so the node is never
+created — not merely hidden. To put it in an APK for a playtester, add
+`test_menu` under *Feature Tags* in the export preset.
 
 ## Tools
 
@@ -139,6 +161,4 @@ Carried over from the demo checklist in `../docs/production-plan.md`:
       real files. jsfxr can export WAVs that match.
 - [ ] The settings menu: fixed vs floating stick, left-handed layout, vibration
 - [ ] Title screen and the "play again" loop
-- [ ] The hidden test menu, which the plan wants in from the start
-- [ ] Keyboard bindings for sneak, throw and act
 - [ ] Final art. Everything here is the prototype's placeholder pixels.

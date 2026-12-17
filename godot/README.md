@@ -186,6 +186,80 @@ public.
 Full setup, how to redo it elsewhere, and how to verify a build without a
 phone: `../docs/android-export.md`.
 
+## Milestone 2: Act 1, started
+
+The game now opens on a **title screen** (`scenes/title.tscn`): Continue, New
+game, or the street demo from milestone 1.
+
+A new game plays a short text intro, then hands you Bram at the Warren's fire.
+The first slice of Act 1 is playable end to end:
+
+1. Old Mags takes you in and sends you to meet the five mentors.
+2. Mags gives the first job: fetch the notice from your forge door.
+3. Walk out of the Warren, down the long road, into the home town.
+4. Find Edda the baker, and take the notice off the boarded-up forge.
+5. Fast travel back, Wren reads it to you, and Mags ends the day.
+
+| File | What it is |
+| --- | --- |
+| `scripts/story.gd` | Autoload `Story`: flags, items, Warren trust and its ranks, goal text, home town, save/load (`user://save.json`) |
+| `scripts/maps.gd` | Every explorable map: art, walk mask, exits, spawns, people and who says what when |
+| `scripts/explore.gd` | Walking around a map: movement against the walk mask, exits, talking, fast travel |
+| `scripts/walker.gd` | A person on a map, drawn from `chars.png` or `cast.png` |
+| `scripts/dialogue_box.gd` | The dialogue box: portraits, typed text, choices |
+| `scripts/dialogue_data.gd` | Loads `dialogue/*.json` |
+| `scripts/explore_hud.gd` | Joystick, action button, goal, Map (fast travel) and Menu |
+| `scripts/explore_debug.gd` | Test menu for the maps (F1, or three taps top-left) |
+| `shaders/covers.gdshader` | Fades the Warren's overhead planks and tarps around Bram |
+| `dialogue/act1.json` | All the Act 1 dialogue so far |
+| `assets/maps/` | Ground, walk mask, covers and light map for each map, made by `../art/export_godot.py` |
+
+**Writing dialogue needs no code.** Each dialogue in `dialogue/act1.json` is a
+list of lines (`who` and `text`), choices, jumps (`next`), and story commands
+(`do`): `set:flag`, `clear:flag`, `trust:2`, `goal:Text`, `give:item`,
+`take:item`, `unlock:map`, `save`, `toast:Text`. `{town}`, `{met}` and
+`{rank}` are filled in. Who says what is chosen in `maps.gd` by conditions
+such as `met:5 & !job_notice`, or `has:notice`.
+
+**Walk masks.** Each map has a black-and-white PNG: white is walkable. People
+are snapped to the nearest white pixel when a map loads.
+
+**The Warren's darkness** is baked into its ground image; `warren_light.png`
+tints every person by how lit the spot they stand on is, so they darken in the
+alleys and glow by the fire.
+
+### Checks for milestone 2
+
+```powershell
+& $GODOT --headless --path godot --script res://tests/check_maps.gd
+& $GODOT --headless --path godot res://tests/play_act1.tscn
+```
+
+`check_maps.gd` checks every spawn, exit and person can be reached, and that
+every dialogue, jump, speaker and command exists. `play_act1.tscn` plays the
+whole slice from a new game to the end of day one, the way a player would,
+and fails if the story gets stuck.
+
+`tests/screens.tscn` takes screenshots of each map (needs a display or
+`xvfb-run`, and `--rendering-method gl_compatibility`).
+
+### Web build
+
+The Web export preset uses no threads, so it runs from any plain web host.
+`tools/web_for_artifact.py` repacks a web export for claude.ai, which does not
+serve `.pck` files.
+
+### Still to do in Act 1
+
+- The prologue as a real animated scene (it is three lines of text for now)
+- Nell's first stealth lesson, and the other mentors' lessons
+- Guards on Forge Street that actually watch you take the notice
+- The notice stays drawn on the forge door after you take it
+- Walk cycles for the named cast (they slide in one pose)
+- Upper storeys in the Warren are part of the ground image, so Bram draws over
+  them when he walks underneath; they should move to the covers layer
+- Music
+
 ## Known rough edges
 
 Found by reading, not by playing — so this list is certainly incomplete:

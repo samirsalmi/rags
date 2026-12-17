@@ -12,9 +12,13 @@ config_version=5
 
 config/name="Rags"
 config/description="A top-down pixel-art stealth and settlement game."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icon.svg"
+
+[autoload]
+
+Story="*res://scripts/story.gd"
 
 [display]
 

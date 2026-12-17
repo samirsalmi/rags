@@ -1,0 +1,182 @@
+{
+  "speakers": {
+    "bram":     {"name": "Bram",          "chars": "rags_down"},
+    "mags":     {"name": "Old Mags",      "cast": 0},
+    "hob":      {"name": "Hob",           "cast": 1},
+    "nell":     {"name": "Quiet Nell",    "cast": 2},
+    "sim":      {"name": "Sim",           "cast": 3},
+    "brack":    {"name": "Brack",         "cast": 4},
+    "wren":     {"name": "Wren",          "cast": 5},
+    "edda":     {"name": "Edda the baker", "chars": "folk_b"},
+    "guard":    {"name": "Guard",         "chars": "guard"},
+    "pedlar":   {"name": "Tamsin, a pedlar", "chars": "folk_c"},
+    "narrator": {"name": ""}
+  },
+
+  "dialogues": {
+
+    "intro": [
+      {"who": "narrator", "text": "Two winters ago, Bram the smith borrowed forty silver from the Ledger for his wife's medicine. She died anyway. The debt kept growing."},
+      {"who": "narrator", "text": "Yesterday Reeve Halden came with the Ledger's clerk. Four hundred silver, they said. They took the forge. They took Lina to the Ledger House, and put Teo on a cart to another town."},
+      {"who": "narrator", "text": "They threw Bram out of {town} in the rain. He walked all night down the long road, until the road ran out at a place the Ledger has forgotten: the Warren."}
+    ],
+
+    "mags_first": [
+      {"who": "mags", "text": "Lost everything to the Ledger, did you? Sit. Eat. Then we talk."},
+      {"who": "bram", "text": "They took my children. Lina and Teo."},
+      {"who": "mags", "text": "They take a lot of children. Most fathers drink about it. You walked here instead. That's a start."},
+      {"choice": [
+        {"text": "Who are you people?", "next": "mags_who"},
+        {"text": "I need to get them back. Now.", "next": "mags_now"}
+      ]}
+    ],
+    "mags_who": [
+      {"who": "mags", "text": "Beggars. Thieves. Forgers. A ratcatcher. People the Ledger squeezed until there was nothing left to squeeze."},
+      {"who": "mags", "text": "Down here they can't find us, and up there they don't look at us. Rags are a fine disguise, smith."},
+      {"next": "mags_deal"}
+    ],
+    "mags_now": [
+      {"who": "mags", "text": "Now? You'd walk into the Ledger House with your hammer and come out in chains. If you came out."},
+      {"who": "mags", "text": "You don't need a hammer. You need to be nobody. We can teach you that."},
+      {"next": "mags_deal"}
+    ],
+    "mags_deal": [
+      {"who": "mags", "text": "Here's my offer. You work for the Warren, the Warren teaches you. Hob, Nell, Sim, Brack and Wren. Go and meet them."},
+      {"who": "mags", "text": "They won't trust you yet. Nobody does, the first day."},
+      {"do": ["set:met_mags", "goal:Meet the Warren: Hob, Nell, Sim, Brack and Wren ({met}/5)", "save"]}
+    ],
+    "mags_meet_others": [
+      {"who": "mags", "text": "Met them all yet? Hob's in his junk by the east alley, Nell's wherever you aren't looking, Sim's down south with the rats, Brack minds the way in, and Wren's by the stalls with her ink."}
+    ],
+    "mags_job": [
+      {"who": "mags", "text": "So. Hob, Nell, Sim, Brack and Wren, and you still have all your fingers. Good."},
+      {"who": "mags", "text": "First job, and it's for you as much as us. When they take a man's forge, the clerk nails a paper to his door."},
+      {"who": "bram", "text": "I saw him do it. I can't read it."},
+      {"who": "mags", "text": "Wren can. Go back to {town}, take that paper off your door, and bring it to her. Papers tell you how the Ledger thinks."},
+      {"who": "mags", "text": "Go in rags, keep your head down. Nobody looks twice at a beggar."},
+      {"do": ["set:job_notice", "trust:2", "goal:Fetch the notice from your forge door in {town}, and bring it to Wren", "save"]}
+    ],
+    "mags_job_again": [
+      {"who": "mags", "text": "The paper on your forge door. Up the road to {town}, then bring it to Wren. Brack will point you the way."}
+    ],
+    "mags_end": [
+      {"who": "mags", "text": "Wren told me. Forty became four hundred, and Halden put his name to it."},
+      {"who": "bram", "text": "Then the Reeve is a thief."},
+      {"who": "mags", "text": "The Reeve is a tool. Tools can be taken away from the hand that holds them. But not today."},
+      {"who": "mags", "text": "You did well. Sleep by the fire. Tomorrow Nell teaches you to walk where you're not wanted."},
+      {"do": ["set:day1_done", "trust:2", "goal:Rest by the fire. Nell's first lesson is coming in the next update", "save"]}
+    ],
+    "mags_rest": [
+      {"who": "mags", "text": "Rest, smith. Tomorrow's lesson won't be gentle."}
+    ],
+
+    "hob_meet": [
+      {"who": "hob", "text": "Mind the pile, that's a good pile. Nails in there. Real nails."},
+      {"who": "bram", "text": "I'm Bram. I was a smith."},
+      {"who": "hob", "text": "A smith! Was, he says. Hands don't forget, friend. Give me a forge and you a hammer, and the two of us could build anything out of all this."},
+      {"who": "hob", "text": "Come back when Mags has you working. I'll show you a workbench that's mostly a door."},
+      {"do": ["set:met_hob", "trust:1", "goal:Meet the Warren: Hob, Nell, Sim, Brack and Wren ({met}/5)"]}
+    ],
+    "hob_idle": [
+      {"who": "hob", "text": "Bring me anything metal. Bent, broken, rusted, cursed. Especially cursed."}
+    ],
+
+    "nell_meet": [
+      {"who": "nell", "text": "You've walked past me twice."},
+      {"who": "bram", "text": "I... didn't see you."},
+      {"who": "nell", "text": "Nobody does. That's the whole trick. Guards look at what's wrong: wrong clothes, wrong place, wrong hurry."},
+      {"who": "nell", "text": "Be the thing that's right, and their eyes slide off you. I'll teach you. Not yet."},
+      {"do": ["set:met_nell", "trust:1", "goal:Meet the Warren: Hob, Nell, Sim, Brack and Wren ({met}/5)"]}
+    ],
+    "nell_idle": [
+      {"who": "nell", "text": "Shh."}
+    ],
+    "nell_tomorrow": [
+      {"who": "nell", "text": "Tomorrow. Wear your quietest boots. You don't own quiet boots? Then we start with that."}
+    ],
+
+    "sim_meet": [
+      {"who": "sim", "text": "Easy, easy. You'll scare Patches. Patches is a rat. Big one."},
+      {"who": "bram", "text": "You keep rats?"},
+      {"who": "sim", "text": "Everyone keeps rats, they just don't know it. I know every drain under {town}, and every dog above it."},
+      {"who": "sim", "text": "Dogs are the worst of it. A guard you can fool. A dog smells you lying."},
+      {"do": ["set:met_sim", "trust:1", "goal:Meet the Warren: Hob, Nell, Sim, Brack and Wren ({met}/5)"]}
+    ],
+    "sim_idle": [
+      {"who": "sim", "text": "If you ever see a dog sleeping, let it. That's the whole of my wisdom."}
+    ],
+
+    "brack_meet": [
+      {"who": "brack", "text": "Stop there. New face."},
+      {"who": "bram", "text": "Mags sent me round. I'm Bram."},
+      {"who": "brack", "text": "I wore the Ledger's colours for nine years. Walked away the day they told me to take a man's children."},
+      {"who": "brack", "text": "So I know what's coming for you, smith. Watch the road. If you're followed, I'll know before you do."},
+      {"do": ["set:met_brack", "trust:1", "goal:Meet the Warren: Hob, Nell, Sim, Brack and Wren ({met}/5)"]}
+    ],
+    "brack_road": [
+      {"who": "brack", "text": "{town}'s back up the road. North, past the bridge, a long walk. Once you know the way you'll find it quicker next time."},
+      {"who": "brack", "text": "There'll be a guard on Forge Street. There always is. Don't run. Running is the one thing beggars never do."}
+    ],
+    "brack_idle": [
+      {"who": "brack", "text": "Quiet on the road. I like quiet."}
+    ],
+
+    "wren_meet": [
+      {"who": "wren", "text": "Hold still, you'll make me blot. There."},
+      {"who": "wren", "text": "Bram, isn't it? Mags said you'd come. Can you read?"},
+      {"who": "bram", "text": "No."},
+      {"who": "wren", "text": "Then everything with a seal on it is a wall to you. Passes, permits, orders. I make walls into doors. For a price."},
+      {"do": ["set:met_wren", "trust:1", "goal:Meet the Warren: Hob, Nell, Sim, Brack and Wren ({met}/5)"]}
+    ],
+    "wren_idle": [
+      {"who": "wren", "text": "Mind the ink. It never comes out. Ask my sleeves."}
+    ],
+    "wren_reads": [
+      {"who": "wren", "text": "Let's see it. Hm. Ledger paper, Ledger seal."},
+      {"who": "wren", "text": "\"By order of the Ledger: Bram the smith owes four hundred silver. Forge, tools and dependants forfeit until paid. Witnessed, Halden, Reeve of {town}.\""},
+      {"who": "bram", "text": "Forty. I borrowed forty."},
+      {"who": "wren", "text": "I believe you. And look here: the sum's in a different ink from the rest. Someone wrote the number in afterwards."},
+      {"who": "wren", "text": "Keep this safe. A paper that lies is worth more than one that doesn't, one day. Go tell Mags."},
+      {"do": ["set:read_notice", "trust:2", "goal:Tell Old Mags what the notice says", "save"]}
+    ],
+
+    "road_first": [
+      {"who": "bram", "text": "The same road I walked last night. It looks shorter in daylight. It isn't."},
+      {"do": ["set:been_road"]}
+    ],
+    "pedlar": [
+      {"who": "pedlar", "text": "Buttons, thread, a very honest knife? No? Can't blame you, you look like you've been robbed already."},
+      {"who": "pedlar", "text": "Keep to the road past the bridge. The woods either side go on forever."}
+    ],
+
+    "town_first": [
+      {"who": "bram", "text": "{town}. Two days ago I'd have said good morning to half these people."},
+      {"who": "bram", "text": "Now I'm a beggar at the gate. Head down. Forge Street is up the north road, then left down the lane."},
+      {"do": ["set:been_town", "unlock:town", "save"]}
+    ],
+    "notice_take": [
+      {"who": "bram", "text": "My door. Boarded shut, like a dead man's. And their paper, nailed right in the middle."},
+      {"who": "bram", "text": "Quick, while the guard's looking the other way."},
+      {"do": ["give:notice", "goal:Bring the notice back to Wren in the Warren", "save"]}
+    ],
+    "notice_gone": [
+      {"who": "bram", "text": "The forge is boarded up. The bellows are still in there. My hammer too, I expect."}
+    ],
+    "smithy_guard": [
+      {"who": "guard", "text": "Move along. Ledger property. Nothing here for the likes of you."}
+    ],
+    "keep_guard": [
+      {"who": "guard", "text": "The Reeve's keep. Beggars at the market, not here. Off with you."}
+    ],
+    "edda_meet": [
+      {"who": "edda", "text": "Bram? Saints, it is you. They said you'd be dead in a ditch by now."},
+      {"who": "bram", "text": "Not yet, Edda."},
+      {"who": "edda", "text": "I saw them take your Lina into the Ledger House. She held her head up the whole way. Your boy went east on the cart."},
+      {"who": "edda", "text": "Don't stand with me long. Halden's men talk to everyone who talks to you. Here, it's yesterday's, but it's bread."},
+      {"do": ["set:met_edda", "give:bread"]}
+    ],
+    "edda_idle": [
+      {"who": "edda", "text": "Go on, before someone sees. And eat that bread, you look like a ghost."}
+    ]
+  }
+}

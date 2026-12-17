@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Rags demo</title>
+<meta name="claude:search" content="A one-street pixel art stealth demo. A hooded beggar sneaks past guards with vision cones, finds a worker's coat, slips into a merchant's yard to steal back his family's forge deed, then changes clothes out of sight and escapes through the town gate. Touch joystick, sneak, hide in haystacks, throw pebbles.">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#181425;--ink:#ead4aa;--panel:#262b44;--edge:#181425;--acc:#feae34;--bad:#e43b44;--ok:#63c74d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.35 "Pixelify Sans",system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;gap:6px;align-items:flex-start;padding:10px;pointer-events:none}
+#goal{flex:0 1 auto;max-width:min(62vw,420px);background:rgba(24,20,37,.72);border:2px solid #000;border-radius:6px;padding:4px 8px;font-size:13px;line-height:1.25;text-shadow:0 1px 0 #000}
+#hud .sp{flex:1}
+#goal b{color:var(--acc);font-weight:700}
+.pill{pointer-events:auto;background:rgba(38,43,68,.8);border:2px solid var(--edge);box-shadow:inset 0 -3px 0 rgba(0,0,0,.35);border-radius:6px;min-width:40px;min-height:40px;display:flex;align-items:center;justify-content:center}
+#bar{position:fixed;left:10px;top:70px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+.qb{width:44px;height:44px;background:rgba(38,43,68,.8);border:2px solid var(--edge);border-radius:8px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35);padding:0}
+.qb img{width:24px;height:36px;image-rendering:pixelated;object-fit:contain}
+.qb.on{border-color:var(--acc);background:#3a4466}
+.qb[hidden]{display:none}
+#hoodBtn{font-size:11px;line-height:1.05}
+.btn{position:fixed;opacity:.85;border-radius:50%;border:3px solid #000;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25),0 4px 0 #000;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.05;padding:4px}
+#act{width:76px;height:76px;bottom:28px;background:var(--acc);color:#3e2731;font-size:15px}
+#act.off{opacity:.35}
+#sneak{width:52px;height:52px;bottom:116px;background:#3a4466;font-size:13px}
+#sneak.on{background:#63c74d;color:#181425}
+#throw{width:52px;height:52px;bottom:28px;background:#3a4466;font-size:13px}
+body.right #act{right:16px} body.right #sneak{right:28px} body.right #throw{right:104px}
+body.left #act{left:16px} body.left #sneak{left:28px} body.left #throw{left:104px}
+body.left #bar{left:auto;right:10px}
+@media (max-height:520px){#act{width:60px;height:60px;bottom:14px;font-size:13px}#sneak,#throw{width:44px;height:44px;font-size:11px}#sneak{bottom:84px}#throw{bottom:14px}body.right #act{right:14px}body.right #sneak{right:22px}body.right #throw{right:84px}body.left #act{left:14px}body.left #sneak{left:22px}body.left #throw{left:84px}#hud{padding:6px}#goal{font-size:12px}.pill{min-width:36px;min-height:36px}.qb{width:38px;height:38px}.qb img{width:20px;height:30px}#toast{bottom:auto;top:56px;font-size:13px}}
+#toast{position:fixed;left:50%;bottom:220px;transform:translateX(-50%);width:max-content;max-width:min(78vw,400px);background:rgba(24,20,37,.95);border:2px solid #000;border-radius:6px;padding:8px 12px;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:#a22633}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+<canvas id="cv"></canvas>
+<div id="flash"></div>
+<div id="hud">
+  <div id="goal"><b>Goal:</b> <span id="goalTxt"></span></div><div class="sp"></div>
+  <button class="pill" id="fsBtn" aria-label="Full screen"><svg width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h4v1H1v3H0zM6 0h4v4H9V1H6zM0 6h1v3h3v1H0zM9 6h1v4H6V9h3z"/></svg></button><button class="pill" id="muteBtn" aria-label="Sound"></button>
+  <button class="pill" id="setBtn" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 11 11" shape-rendering="crispEdges"><path fill="currentColor" d="M4 0h3v2h1v1h2v3H8v1H7v2H4V7H3V6H1V3h2V2h1zM5 4v2h1V4z"/></svg></button>
+</div>
+<div id="bar">
+  <button class="qb on" id="qRags" aria-label="Wear rags"><img id="iRags" alt=""></button>
+  <button class="qb" id="qWorker" aria-label="Wear the worker's coat" hidden><img id="iWorker" alt=""></button>
+  <button class="qb" id="hoodBtn">Hood<br>up</button>
+</div>
+<button class="btn" id="sneak">Sneak</button>
+<button class="btn" id="throw">Throw</button>
+<button class="btn off" id="act">&nbsp;</button>
+<div id="toast"></div>
+
+<style>
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(24,20,37,.75);padding:14px}
+.modal.on{display:flex}
+.card{background:var(--panel);border:3px solid #000;border-radius:8px;box-shadow:0 6px 0 #000;padding:18px;width:min(100%,420px);max-height:92vh;overflow:auto;text-align:center}
+.card h1{font-size:46px;line-height:1.05;margin:0 0 6px;color:var(--acc)}
+.card h2{margin:0 0 10px;font-size:24px}
+.card p{margin:6px 0 10px}
+.small{font-size:14px;opacity:.85}
+.big{display:block;width:100%;margin-top:12px;background:var(--acc);color:#3e2731;border:2px solid #000;border-radius:6px;padding:12px;font-size:20px;font-weight:700;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25);min-height:48px}
+.big.alt{background:#3a4466;color:var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;text-align:left}
+.seg{display:flex;border:2px solid #000;border-radius:6px;overflow:hidden}
+.seg button{background:#181425;border:0;padding:8px 10px;min-height:44px}
+.seg button.on{background:var(--acc);color:#3e2731}
+#heroes{display:flex;justify-content:center;gap:6px;margin:8px 0}
+#heroes img{width:48px;height:72px;image-rendering:pixelated}
+</style>
+<div class="modal on" id="title"><div class="card">
+  <h1>Rags</h1>
+  <div id="heroes"></div>
+  <p>The Ledger took Bram's forge. The deed is locked in the merchant's yard, where only workers are allowed.</p>
+  <p class="small">Drag anywhere to walk. Guards see in cones: stay out of them when you look out of place. Change clothes where nobody is watching.</p>
+  <button class="big" id="startBtn">Start</button>
+</div></div>
+<div class="modal" id="settings"><div class="card">
+  <h2>Settings</h2>
+  <div class="row"><span>Joystick</span><div class="seg" data-k="joy"><button data-v="float">Floating</button><button data-v="fixed">Fixed</button></div></div>
+  <div class="row"><span>Buttons on the</span><div class="seg" data-k="hand"><button data-v="right">Right</button><button data-v="left">Left</button></div></div>
+  <div class="row"><span>Vibration</span><div class="seg" data-k="vib"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+  <button class="big alt" id="closeSet">Close</button>
+</div></div>
+<div class="modal" id="win"><div class="card">
+  <h2>The deed is yours again</h2>
+  <p id="winTxt"></p>
+  <button class="big" id="againBtn">Play again</button>
+</div></div>
+
+<script>
+{
+const MAP = {"w": 30, "h": 18, "solid": ["111111111111111111111111111111", "101010101010101001000001100001", "000000000000001001001000000001", "000000000000001000000000000001", "010000010000011001000010000101", "011111000111111001000000000001", "011111000111111001111111111111", "011111000111111101111111100000", "011111000111111001111111100000", "111111000111111001111111100000", "000000000000000000111111100001", "000000000000000000111111100001", "000000000000000000000000000001", "000000000000000000000010001001", "100000000000100000000000000001", "100000000000000000000000000111", "111111111111111111111111111111", "111111111111111111111111111111"], "props": [{"kind": "hide", "x": 12, "y": 14}, {"kind": "hide", "x": 26, "y": 13}, {"kind": "hide", "x": 20, "y": 2}], "items": {"outfit": [0, 0, 12, 8], "deed": [16, 0, 12, 9], "chest": [32, 0, 16, 10], "chest_open": [48, 0, 16, 10], "pebble": [64, 0, 4, 4]}, "variants": ["rags_up", "rags_down", "worker_up", "worker_down", "guard", "folk_a", "folk_b", "folk_c"]};
+const T = 16, MW = MAP.w, MH = MAP.h;
+const $ = id => document.getElementById(id);
+const solidG = MAP.solid.map(r => [...r].map(Number));
+const isSolid = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || solidG[ty][tx] === 1;
+const imgs = {};
+const load = (k, src) => new Promise(res => { const i = new Image(); i.onload = () => res(); i.onerror = () => res(); i.src = src; imgs[k] = i; });
+const VAR = Object.fromEntries(MAP.variants.map((v, i) => [v, i]));
+
+// ---------- settings ----------
+const SET = { joy: 'float', hand: 'right', vib: 'on', mute: false };
+try { Object.assign(SET, JSON.parse(localStorage.getItem('rags-demo-set') || '{}')); } catch (e) {}
+const saveSet = () => { try { localStorage.setItem('rags-demo-set', JSON.stringify(SET)); } catch (e) {} };
+function paintSet() {
+  document.body.className = SET.hand;
+  document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('on', SET[s.dataset.k] === b.dataset.v)));
+  $('muteBtn').innerHTML = SET.mute ? '<svg width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges"><path fill="currentColor" d="M1 3h2l3-2v8L3 7H1z"/><path fill="#e43b44" d="M7 3h1v1h1v1H8v1h1v1H8V6H7V5h1V4H7z"/></svg>' : '<svg width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges"><path fill="currentColor" d="M1 3h2l3-2v8L3 7H1zM7 3h1v4H7zM8 2h1v6H8z"/></svg>';
+}
+document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => { SET[s.dataset.k] = b.dataset.v; saveSet(); paintSet(); SFX.click(); }));
+$('fsBtn').onclick = async () => {
+  SFX.click();
+  const d = document, el = d.documentElement;
+  try {
+    if (d.fullscreenElement || d.webkitFullscreenElement) { await (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) throw 0;
+    await req.call(el, { navigationUI: 'hide' });
+    try { await screen.orientation.lock('landscape'); } catch (e) {}
+  } catch (e) { toast('Full screen is blocked here. Open the demo in your browser, or turn the phone sideways.', 4); }
+};
+document.addEventListener('fullscreenchange', () => setTimeout(resize, 100));
+$('setBtn').onclick = () => { SFX.click(); $('settings').classList.add('on'); };
+$('closeSet').onclick = () => { SFX.click(); $('settings').classList.remove('on'); };
+$('muteBtn').onclick = () => { audioInit(); SET.mute = !SET.mute; saveSet(); paintSet(); if (SND.g) SND.g.gain.value = SET.mute ? 0 : .5; };
+const buzz = ms => { if (SET.vib !== 'on') return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+// ---------- sound ----------
+const SND = { c: null, g: null, n: null };
+function audioInit() {
+  if (SND.c) { SND.c.resume?.(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try { const c = new AC(); SND.c = c; SND.g = c.createGain(); SND.g.gain.value = SET.mute ? 0 : .5; SND.g.connect(c.destination);
+    const b = c.createBuffer(1, c.sampleRate * .5, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; SND.n = b; } catch (e) { SND.c = null; }
+}
+function tone(f, dur, { type = 'square', vol = .4, at = 0, slide = 0 } = {}) { const c = SND.c; if (!c) return; const t = c.currentTime + at; const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .005); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(SND.g); o.start(t); o.stop(t + dur + .02); }
+function noise(dur, { freq = 1500, q = 1, vol = .3, at = 0 } = {}) { const c = SND.c; if (!c) return; const t = c.currentTime + at; const s = c.createBufferSource(); s.buffer = SND.n; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f); f.connect(g); g.connect(SND.g); s.start(t, Math.random() * .4); s.stop(t + dur + .02); }
+const mt = m => 440 * Math.pow(2, (m - 69) / 12);
+const SFX = {
+  step(s) { noise(.05, { freq: s === 'plank' ? 500 : s === 'dirt' ? 1100 : 2500, q: 2, vol: s === 'plank' ? .25 : .15 }); },
+  pick() { tone(mt(76), .08, { vol: .2 }); tone(mt(83), .12, { vol: .2, at: .06 }); },
+  wear() { noise(.18, { freq: 2500, q: .7, vol: .3 }); noise(.18, { freq: 1800, q: .7, vol: .25, at: .12 }); },
+  spot() { tone(660, .1, { vol: .18, slide: 900 }); },
+  alarm() { tone(1800, .25, { vol: .18, slide: 1300 }); tone(1800, .35, { vol: .18, slide: 1300, at: .3 }); },
+  caught() { tone(300, .2, { vol: .3, slide: 150 }); tone(200, .4, { vol: .3, slide: 90, at: .2 }); },
+  deed() { [72, 76, 79, 84].forEach((n, i) => tone(mt(n), .18, { vol: .25, at: i * .07 })); },
+  hide() { noise(.25, { freq: 900, q: .6, vol: .3 }); },
+  throwIt() { noise(.12, { freq: 3000, q: .8, vol: .15 }); },
+  land() { tone(1200, .05, { vol: .2 }); noise(.06, { freq: 2600, q: 3, vol: .25 }); },
+  win() { [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => tone(mt(n), .4, { type: 'triangle', vol: .3, at: i * .1 })); },
+  click() { tone(880, .04, { vol: .1 }); },
+};
+
+// ---------- world state ----------
+const YARD = { x0: 17, y0: 1, x1: 28, y1: 5 };
+const inYard = (x, y) => { const tx = Math.floor(x), ty = Math.floor(y - .1); return tx >= YARD.x0 && tx <= YARD.x1 && ty >= YARD.y0 && ty <= YARD.y1; };
+const CHEST = { x: 28, y: 2 }; solidG[CHEST.y][CHEST.x] = 1;
+const COAT = { x: 15.5, y: 3.4 };
+const START = { x: 1.6, y: 12.9 };
+let S;
+function fresh() { return { x: START.x, y: START.y, dir: 'right', outfit: 'rags', hood: true, owned: ['rags'], deed: false, alarm: 0, wanted: false, seenYard: -99, witnessed: false, alert: 0, time: 0, spotted: 0, caught: 0, started: false, won: false }; }
+S = fresh();
+let sus = 0, hidden = null, changing = 0, sneaking = false, anim = 0, stepT = 0, noiseT = 0, throwCD = 0, catching = 0, pebble = null;
+
+function mkGuard(path, opts = {}) { const p0 = path[0]; return { x: p0[0], y: p0[1], path, wi: 1 % path.length, face: opts.face ?? 0, mode: 'patrol', wait: 0, look: 0, sees: false, lastSeen: null, route: null, post: opts.post || null, lookCycle: opts.lookCycle || null, anim: 0, moving: false, alert: 0 }; }
+const guards = [
+  mkGuard([[3.5, 12.6], [13.5, 12.6]]),
+  mkGuard([[16, 11.7]], { face: -Math.PI / 2, post: true, lookCycle: [-Math.PI / 2, Math.PI, -Math.PI / 2, 0] }),
+  mkGuard([[18.6, 5.6], [26.5, 5.6], [26.5, 2.6], [21.5, 2.6]]),
+  mkGuard([[19.5, 14.7], [27.5, 14.7], [27.5, 12.6], [19.5, 12.6]]),
+];
+guards.forEach(g => g.home = { x: g.x, y: g.y });
+const folkSpots = [];
+for (let y = 10; y <= 15; y++) for (let x = 1; x <= 28; x++) if (!isSolid(x, y)) folkSpots.push([x + .5, y + .7]);
+const folk = ['folk_a', 'folk_b', 'folk_c'].map((v, i) => { const s = folkSpots[(i * 37 + 11) % folkSpots.length]; return { v, x: s[0], y: s[1], route: null, wait: i, anim: 0, moving: false, dir: 'down' }; });
+
+// ---------- path finding ----------
+function bfs(sx, sy, tx, ty) {
+  sx = Math.floor(sx); sy = Math.floor(sy - .1); tx = Math.floor(tx); ty = Math.floor(ty - .1);
+  if (isSolid(tx, ty)) { let best = null; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (!isSolid(tx + dx, ty + dy)) { best = [tx + dx, ty + dy]; break; } if (!best) return null;[tx, ty] = best; }
+  const prev = new Map(), k = (x, y) => y * MW + x, q = [[sx, sy]]; prev.set(k(sx, sy), -1);
+  while (q.length) { const [x, y] = q.shift(); if (x === tx && y === ty) break;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!isSolid(nx, ny) && !prev.has(k(nx, ny))) { prev.set(k(nx, ny), k(x, y)); q.push([nx, ny]); } } }
+  if (!prev.has(k(tx, ty))) return null;
+  const out = []; let c = k(tx, ty); while (c !== -1 && c !== k(sx, sy)) { out.push([c % MW + .5, Math.floor(c / MW) + .7]); c = prev.get(c); }
+  return out.reverse();
+}
+
+// ---------- vision ----------
+const VA = .72; let VR = 5;
+function los(x0, y0, x1, y1) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / .2); for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (isSolid(Math.floor(x), Math.floor(y))) return false; } return true; }
+function canSee(g) {
+  if (hidden) return false;
+  const ex = g.x, ey = g.y - .6, px = S.x, py = S.y - .6, dx = px - ex, dy = py - ey, d = Math.hypot(dx, dy);
+  if (d > VR) return false; if (d < .8) return true;
+  let a = Math.atan2(dy, dx) - g.face; a = Math.atan2(Math.sin(a), Math.cos(a));
+  if (Math.abs(a) > VA) return false;
+  return los(ex, ey, px, py);
+}
+function outOfPlace() { return (inYard(S.x, S.y) && S.outfit !== 'worker') || (S.wanted && S.outfit === 'worker'); }
+function whyBad() { if (inYard(S.x, S.y) && S.outfit !== 'worker') return 'Wrong clothes for the yard'; if (S.wanted && S.outfit === 'worker') return 'They want the blue coat'; return ''; }
+let why = '', whyT = 0;
+
+// ---------- input ----------
+const cv = $('cv'), cx = cv.getContext('2d');
+let dpr = 1, scale = 3, vw = 0, vh = 0;
+function placeBar() { const h = document.getElementById('hud'); document.getElementById('bar').style.top = (h.offsetHeight + 4) + 'px'; }
+function resize() { placeBar(); dpr = Math.min(window.devicePixelRatio || 1, 3); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); scale = Math.max(2, Math.round(Math.min(cv.width, cv.height) / (T * 10))); vw = cv.width / scale; vh = cv.height / scale; }
+addEventListener('resize', resize); resize();
+const keys = new Set();
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { keys.add(k); e.preventDefault(); } if (k === ' ' || k === 'e') { doAct(); e.preventDefault(); } if (k === 'shift') toggleSneak(); if (k === 'q') doThrow(); });
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+let joy = null;
+function fixedBase() { const r = innerHeight < 520 ? 50 : 64; return { x: SET.hand === 'right' ? 30 + r : innerWidth - 30 - r, y: innerHeight - 40 - r }; }
+cv.addEventListener('pointerdown', e => {
+  if (joy) return;
+  if (SET.joy === 'fixed') { const b = fixedBase(); if (Math.hypot(e.clientX - b.x, e.clientY - b.y) > 110) return; joy = { id: e.pointerId, ox: b.x, oy: b.y, x: e.clientX, y: e.clientY }; }
+  else joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+  cv.setPointerCapture(e.pointerId); audioInit();
+});
+cv.addEventListener('pointermove', e => { if (joy && e.pointerId === joy.id) { joy.x = e.clientX; joy.y = e.clientY; } });
+const endJoy = e => { if (joy && e.pointerId === joy.id) joy = null; };
+cv.addEventListener('pointerup', endJoy); cv.addEventListener('pointercancel', endJoy);
+
+// ---------- UI ----------
+let toastT = 0; function toast(m, s = 2.8) { $('toast').textContent = m; $('toast').classList.add('on'); toastT = s; }
+function charURL(variant, scaleUp = 3) { const c = document.createElement('canvas'); c.width = 16 * scaleUp; c.height = 24 * scaleUp; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(imgs.chars, 0, VAR[variant] * 24, 16, 24, 0, 0, c.width, c.height); try { return c.toDataURL(); } catch (e) { return ''; } }
+function paintBar() {
+  $('qRags').classList.toggle('on', S.outfit === 'rags'); $('qWorker').classList.toggle('on', S.outfit === 'worker');
+  $('qWorker').hidden = !S.owned.includes('worker');
+  $('hoodBtn').innerHTML = S.hood ? 'Hood<br>up' : 'Hood<br>down';
+  $('sneak').classList.toggle('on', sneaking);
+}
+function paintIcons() { $('iRags').src = charURL(S.hood ? 'rags_up' : 'rags_down'); $('iWorker').src = charURL(S.hood ? 'worker_up' : 'worker_down'); }
+function setGoal() {
+  $('goalTxt').textContent = !S.owned.includes('worker') ? 'Find something a worker would wear.' :
+    !S.deed ? 'Wear the coat, take the deed from the yard chest.' :
+    S.wanted ? 'Leave the yard, lose the blue coat out of sight, then exit west.' : 'Leave the yard and get out by the west gate.';
+  placeBar();
+}
+function anyoneSees() { return guards.some(canSee); }
+function startChange(fn) { if (changing > 0 || catching > 0 || hidden) return; changing = .8; changeFn = fn; SFX.wear(); if (anyoneSees()) { sus = Math.min(1, sus + .6); why = 'Seen changing clothes'; whyT = 3; toast('Someone saw you change!'); buzz(80); } }
+let changeFn = null;
+$('qRags').onclick = () => { if (S.outfit !== 'rags') startChange(() => { S.outfit = 'rags'; }); };
+$('qWorker').onclick = () => { if (S.outfit !== 'worker') startChange(() => { S.outfit = 'worker'; }); };
+$('hoodBtn').onclick = () => { if (hidden) return; S.hood = !S.hood; SFX.wear(); paintBar(); paintIcons(); toast(S.hood ? 'Hood up: your face is harder to read.' : 'Hood down.', 1.6); };
+function toggleSneak() { sneaking = !sneaking; paintBar(); SFX.click(); }
+$('sneak').onclick = toggleSneak;
+$('throw').onclick = () => doThrow();
+$('act').onclick = () => doAct();
+
+let act = null;
+function findAct() {
+  if (hidden) return { label: 'Leave', fn: () => { hidden = null; SFX.hide(); } };
+  if (!S.deed && Math.hypot(S.x - (CHEST.x + .5), S.y - (CHEST.y + .9)) < 1.5) return { label: 'Take deed', fn: takeDeed };
+  for (const p of MAP.props) if (p.kind === 'hide' && Math.hypot(S.x - (p.x + .5), S.y - (p.y + .9)) < 1.45) return { label: 'Hide', fn: () => { hidden = p; SFX.hide(); if (anyoneSees()) { sus = Math.min(1, sus + .5); toast('They saw you dive in!'); } } };
+  return null;
+}
+function doAct() { if (!S.started || S.won || catching > 0) return; if (act) { act.fn(); } }
+function takeDeed() { S.deed = true; S.tookAt = S.time; if (anyoneSees() || S.time - S.seenYard < 8) S.witnessed = true; SFX.deed(); toast('You have the deed! Now get it out of town.', 3.2); S.alarm = 5; setGoal(); }
+function doThrow() {
+  if (!S.started || hidden || throwCD > 0 || catching > 0) return; throwCD = 1.4; SFX.throwIt();
+  const dv = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] }[S.dir];
+  let tx = S.x, ty = S.y - .3; for (let i = 0; i < 20; i++) { const nx = tx + dv[0] * .25, ny = ty + dv[1] * .25; if (isSolid(Math.floor(nx), Math.floor(ny))) break; tx = nx; ty = ny; }
+  pebble = { sx: S.x, sy: S.y - .8, tx, ty, t: 0 };
+  if (anyoneSees()) sus = Math.min(1, sus + .2);
+}
+function makeNoise(x, y, r) {
+  for (const g of guards) { if (g.mode === 'chase') continue; const d = Math.hypot(g.x - x, g.y - y); if (d < r && !canSee(g)) { g.mode = 'investigate'; g.route = bfs(g.x, g.y, x, y); g.target = { x, y }; g.look = 0; g.alert = 1.5; } }
+}
+
+// ---------- update ----------
+function free(x, y) { const l = Math.floor(x - .28), r = Math.floor(x + .28), t = Math.floor(y - .3), b = Math.floor(y - .02); return !(isSolid(l, t) || isSolid(r, t) || isSolid(l, b) || isSolid(r, b)); }
+const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
+const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+function walkRoute(e, sp, dt) {
+  if (!e.route || !e.route.length) return true;
+  const [tx, ty] = e.route[0], dx = tx - e.x, dy = ty - e.y, l = Math.hypot(dx, dy);
+  if (l < .08) { e.route.shift(); return !e.route.length; }
+  const st = Math.min(l, sp * dt); e.x += dx / l * st; e.y += dy / l * st; e.moving = true; e.anim += dt * 7;
+  if (e.face !== undefined) e.face = lerpA(e.face, Math.atan2(dy, dx), dt * 8); e.dir = dirOf(dx, dy); return false;
+}
+function step(dt) {
+  if (!S.started || S.won || document.querySelector('.modal.on')) return;
+  S.time += dt; throwCD -= dt;
+  if (catching > 0) { catching -= dt; if (catching <= 0) thrownOut(); return; }
+  if (changing > 0) { changing -= dt; if (changing <= 0) { changeFn && changeFn(); changeFn = null; paintBar(); setGoal(); } }
+  // player
+  let mx = 0, my = 0;
+  if (keys.has('arrowleft') || keys.has('a')) mx--; if (keys.has('arrowright') || keys.has('d')) mx++; if (keys.has('arrowup') || keys.has('w')) my--; if (keys.has('arrowdown') || keys.has('s')) my++;
+  if (joy) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, l = Math.hypot(dx, dy); if (l > 8) { const k = Math.min(1, l / 55); mx = dx / l * k; my = dy / l * k; } }
+  let ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; ml = 1; }
+  if (hidden && ml > .6) { hidden = null; SFX.hide(); }
+  const moving = !hidden && changing <= 0 && ml > .05;
+  if (moving) {
+    const sp = sneaking ? 1.7 : 4.2 * ml;
+    const nx = S.x + mx / Math.max(ml, 1e-6) * Math.min(ml, 1) * sp * dt, ny = S.y + my / Math.max(ml, 1e-6) * Math.min(ml, 1) * sp * dt;
+    if (free(nx, S.y)) S.x = nx; if (free(S.x, ny)) S.y = ny;
+    S.dir = dirOf(mx, my); anim += dt * (sneaking ? 5 : 9);
+    if ((stepT -= dt) <= 0) { stepT = sneaking ? .5 : .28; const tx = Math.floor(S.x), ty = Math.floor(S.y - .1); SFX.step(inYard(S.x, S.y) ? 'plank' : (tx >= 15 && tx <= 16 && ty < 10) ? 'dirt' : 'stone'); }
+    if (!sneaking && sp > 3.2 && (noiseT -= dt) <= 0) { noiseT = .35; makeNoise(S.x, S.y, 3.5); }
+  } else anim = 0;
+  // pickups & exit
+  if (!S.owned.includes('worker') && Math.hypot(S.x - COAT.x, S.y - COAT.y) < .9) { S.owned.push('worker'); SFX.pick(); paintBar(); setGoal(); toast("A worker's coat on the washing line. Tap it in the bar to wear it, out of sight.", 4); }
+  if (S.deed && S.x < .95) { win(); return; }
+  if (S.alarm > 0) { S.alarm -= dt; if (S.alarm <= 0) { SFX.alarm(); buzz([60, 60, 60]);
+    if (S.witnessed && S.outfit === 'worker') { S.wanted = true; toast('"Thief! A man in a blue work coat!" A guard saw you. Every guard now looks for that coat.', 4.5); }
+    else { S.alert = 30; toast('The merchant finds his chest empty and shouts for the guards. Nobody saw who did it, but they are on edge.', 4.5);
+      const g = guards[2]; g.mode = 'investigate'; g.route = bfs(g.x, g.y, CHEST.x + .5, CHEST.y + 1.7); g.target = { x: CHEST.x, y: CHEST.y }; g.look = 0; g.alert = 3; }
+    setGoal(); } }
+  if (S.alert > 0) { S.alert -= dt; VR = 6.2; } else VR = 5;
+  // pebble
+  if (pebble) { pebble.t += dt / .5; if (pebble.t >= 1) { SFX.land(); makeNoise(pebble.tx, pebble.ty, 5); pebble = null; } }
+  // guards
+  const bad = outOfPlace(); let seenBy = 0;
+  for (const g of guards) {
+    g.moving = false; g.alert = Math.max(0, g.alert - dt);
+    const sees = canSee(g);
+    if (sees && inYard(S.x, S.y)) { S.seenYard = S.time; if (S.deed && S.alarm > 0) S.witnessed = true; }
+    if (sees && bad) {
+      if (!g.sees) { SFX.spot(); buzz(40); S.spotted++; }
+      g.sees = true; g.lastSeen = { x: S.x, y: S.y }; g.face = lerpA(g.face, Math.atan2(S.y - g.y, S.x - g.x), dt * 10);
+      seenBy = Math.max(seenBy, 1 - Math.hypot(S.x - g.x, S.y - g.y) / VR); g.mode = 'watch'; why = whyBad(); whyT = 2; continue;
+    }
+    if (g.sees) { g.sees = false; if (g.lastSeen && sus > .15) { g.mode = 'investigate'; g.route = bfs(g.x, g.y, g.lastSeen.x, g.lastSeen.y); g.target = g.lastSeen; g.look = 0; g.alert = 2; } }
+    if (g.mode === 'watch') { g.mode = 'patrol'; }
+    if (g.mode === 'investigate') {
+      if (walkRoute(g, 2.4, dt)) { g.look += dt; g.face += dt * 2.2; if (g.look > 3) { g.mode = 'return'; g.route = bfs(g.x, g.y, g.home.x, g.home.y); if (!g.post) g.route = bfs(g.x, g.y, g.path[g.wi][0], g.path[g.wi][1]); } }
+      continue;
+    }
+    if (g.mode === 'return') { if (walkRoute(g, 1.6, dt)) { g.mode = 'patrol'; } continue; }
+    // patrol
+    if (g.post) { g.wait -= dt; if (g.wait <= 0) { g.wait = 2.2; g.li = ((g.li || 0) + 1) % g.lookCycle.length; } g.face = lerpA(g.face, g.lookCycle[g.li || 0], dt * 3); if (Math.hypot(g.x - g.home.x, g.y - g.home.y) > .1) { g.route = bfs(g.x, g.y, g.home.x, g.home.y); g.mode = 'return'; } continue; }
+    if (g.wait > 0) { g.wait -= dt; g.face += Math.sin(S.time * 2) * dt * .8; continue; }
+    const [tx, ty] = g.path[g.wi], dx = tx - g.x, dy = ty - g.y, l = Math.hypot(dx, dy);
+    if (l < .08) { g.wi = (g.wi + 1) % g.path.length; g.wait = 1.2; continue; }
+    const st = Math.min(l, 1.5 * dt); g.x += dx / l * st; g.y += dy / l * st; g.moving = true; g.anim += dt * 6; g.face = lerpA(g.face, Math.atan2(dy, dx), dt * 6);
+  }
+  if (seenBy > 0) sus = Math.min(1, sus + dt * (.55 + seenBy * 1.1) * (S.hood ? .75 : 1)); else sus = Math.max(0, sus - dt * .28);
+  if (sus >= 1 && catching <= 0) { catching = 1.2; SFX.caught(); buzz(300); $('flash').style.opacity = .45; }
+  // townsfolk
+  for (const f of folk) { f.moving = false; if (f.wait > 0) { f.wait -= dt; continue; } if (!f.route || !f.route.length) { const s = folkSpots[(Math.random() * folkSpots.length) | 0]; f.route = bfs(f.x, f.y, s[0], s[1]) || []; f.wait = 1 + Math.random() * 3; continue; } walkRoute(f, 1.2, dt); }
+  // action button
+  act = findAct(); $('act').textContent = act ? act.label : ''; $('act').classList.toggle('off', !act);
+}
+function thrownOut() {
+  S.caught++; S.x = START.x; S.y = START.y; sus = 0; hidden = null;
+  let msg = 'Caught! The guards throw you out at the west gate.';
+  if (S.deed) { S.deed = false; S.alarm = 0; msg += ' They took the deed back to the chest.'; }
+  S.wanted = false; S.witnessed = false; S.alert = 0;
+  guards.forEach(g => { g.x = g.home.x; g.y = g.home.y; g.mode = 'patrol'; g.sees = false; g.route = null; });
+  $('flash').style.opacity = 0; toast(msg, 4); setGoal();
+}
+function win() {
+  S.won = true; SFX.win(); const m = Math.floor(S.time / 60), s = Math.floor(S.time % 60);
+  $('winTxt').textContent = `Bram walked out of the west gate with his family's forge deed in ${m}m ${String(s).padStart(2, '0')}s, caught ${S.caught} time${S.caught === 1 ? '' : 's'}. This was the first street. The whole valley is still in the Ledger's hands.`;
+  $('win').classList.add('on');
+}
+
+// ---------- draw ----------
+let camX = 0, camY = 0, tm = 0;
+const SX = wx => Math.round((wx - camX) * scale), SY = wy => Math.round((wy - camY) * scale);
+function drawChar(variant, x, y, dir, frame) {
+  const row = VAR[variant], col = { down: 0, up: 1, right: 2, left: 2 }[dir] * 4 + frame;
+  const X = SX(x * T - 8), Y = SY(y * T - 23);
+  cx.fillStyle = 'rgba(24,20,37,.35)'; cx.fillRect(SX(x * T - 5), SY(y * T - 1), 10 * scale, 2 * scale);
+  if (dir === 'left') { cx.save(); cx.translate(X + 16 * scale, Y); cx.scale(-1, 1); cx.drawImage(imgs.chars, col * 16, row * 24, 16, 24, 0, 0, 16 * scale, 24 * scale); cx.restore(); }
+  else cx.drawImage(imgs.chars, col * 16, row * 24, 16, 24, X, Y, 16 * scale, 24 * scale);
+}
+function drawItem(k, wx, wy) { const [ix, iy, w, h] = MAP.items[k]; cx.drawImage(imgs.items, ix, iy, w, h, SX(wx), SY(wy), w * scale, h * scale); }
+function mark(x, y, txt, col) { cx.font = `bold ${8 * scale}px "Pixelify Sans",monospace`; cx.textAlign = 'center'; const X = SX(x * T), Y = SY(y * T - 26 + Math.sin(tm * 7)); cx.fillStyle = '#181425'; cx.fillText(txt, X + scale, Y + scale); cx.fillStyle = col; cx.fillText(txt, X, Y); }
+function draw() {
+  cx.imageSmoothingEnabled = false;
+  camX = S.x * T - vw / 2; camY = S.y * T - 10 - vh / 2;
+  camX = Math.max(0, Math.min(MW * T - vw, camX)); camY = Math.max(0, Math.min(MH * T - vh, camY));
+  if (vw > MW * T) camX = (MW * T - vw) / 2; if (vh > MH * T) camY = (MH * T - vh) / 2;
+  camX = Math.round(camX * scale) / scale; camY = Math.round(camY * scale) / scale;
+  cx.fillStyle = '#181425'; cx.fillRect(0, 0, cv.width, cv.height);
+  if (imgs.bg.complete) cx.drawImage(imgs.bg, 0, 0, MW * T, MH * T, SX(0), SY(0), MW * T * scale, MH * T * scale);
+  // cones
+  for (const g of guards) {
+    const ex = g.x, ey = g.y - .6; cx.beginPath(); cx.moveTo(SX(ex * T), SY(ey * T));
+    for (let i = 0; i <= 12; i++) { const a = g.face - VA + 2 * VA * i / 12; let d = .2; while (d < VR) { const x = ex + Math.cos(a) * d, y = ey + Math.sin(a) * d; if (isSolid(Math.floor(x), Math.floor(y))) break; d += .15; } cx.lineTo(SX((ex + Math.cos(a) * d) * T), SY((ey + Math.sin(a) * d) * T)); }
+    cx.closePath(); cx.fillStyle = g.sees ? 'rgba(228,59,68,.32)' : 'rgba(254,231,97,.17)'; cx.fill();
+  }
+  // items
+  drawItem(S.deed ? 'chest_open' : 'chest', CHEST.x * T, CHEST.y * T + 4);
+  if (!S.owned.includes('worker')) drawItem('outfit', COAT.x * T - 6, COAT.y * T - 6 + Math.sin(tm * 3));
+  // entities
+  const ents = [];
+  for (const g of guards) ents.push({ y: g.y, d: () => { drawChar('guard', g.x, g.y, dirOf(Math.cos(g.face), Math.sin(g.face)), g.moving ? [1, 0, 3, 0][Math.floor(g.anim) % 4] : 0); if (g.sees) mark(g.x, g.y, sus > .6 ? '!' : '?', sus > .6 ? '#e43b44' : '#fee761'); else if (g.alert > 0) mark(g.x, g.y, '?', '#c0cbdc'); } });
+  for (const f of folk) ents.push({ y: f.y, d: () => drawChar(f.v, f.x, f.y, f.dir, f.moving ? [1, 0, 3, 0][Math.floor(f.anim) % 4] : 0) });
+  ents.push({ y: S.y, d: () => {
+    if (hidden) { const X = SX(hidden.x * T + 5), Y = SY(hidden.y * T + 6); cx.fillStyle = '#181425'; cx.fillRect(X, Y, 2 * scale, scale); cx.fillRect(X + 4 * scale, Y, 2 * scale, scale); return; }
+    const v = `${S.outfit}_${S.hood ? 'up' : 'down'}`;
+    if (changing > 0) { cx.globalAlpha = .55 + Math.sin(tm * 30) * .3; }
+    drawChar(v, S.x, S.y, S.dir, anim > 0 ? [1, 0, 3, 0][Math.floor(anim) % 4] : 0); cx.globalAlpha = 1;
+    if (changing > 0) for (let i = 0; i < 6; i++) { const a = tm * 6 + i; cx.fillStyle = '#c0cbdc'; cx.fillRect(SX(S.x * T + Math.cos(a) * 9), SY(S.y * T - 12 + Math.sin(a) * 9), scale, scale); }
+  } });
+  ents.sort((a, b) => a.y - b.y); for (const e of ents) e.d();
+  if (pebble) { const t = pebble.t, x = pebble.sx + (pebble.tx - pebble.sx) * t, y = pebble.sy + (pebble.ty - pebble.sy) * t - Math.sin(t * Math.PI) * 1.2; drawItem('pebble', x * T - 2, y * T - 2); }
+  // suspicion meter
+  if (sus > .01) { const X = SX(S.x * T - 9), Y = SY(S.y * T - 30), s = scale; cx.fillStyle = '#181425'; cx.fillRect(X, Y, 18 * s, 4 * s); cx.fillStyle = sus > .6 ? '#e43b44' : '#fee761'; cx.fillRect(X + s, Y + s, Math.round(16 * sus) * s, 2 * s);
+    if (why && whyT > 0) { cx.font = `bold ${5 * scale}px "Pixelify Sans",sans-serif`; cx.textAlign = 'center'; const tx = SX(S.x * T), ty = SY(S.y * T - 33); cx.fillStyle = '#181425'; cx.fillText(why, tx + scale * .7, ty + scale * .7); cx.fillStyle = '#fee761'; cx.fillText(why, tx, ty); } }
+  // joystick
+  const b = SET.joy === 'fixed' ? fixedBase() : null;
+  if (b || joy) { const s = dpr, ox = joy ? joy.ox : b.x, oy = joy ? joy.oy : b.y; cx.globalAlpha = .28; cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(ox * s, oy * s, 55 * s, 0, 7); cx.fill(); cx.globalAlpha = .55; let kx = ox, ky = oy; if (joy) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, l = Math.hypot(dx, dy), k = Math.min(55, l) / (l || 1); kx += dx * k; ky += dy * k; } cx.beginPath(); cx.arc(kx * s, ky * s, 24 * s, 0, 7); cx.fill(); cx.globalAlpha = 1; }
+}
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; tm += dt; whyT -= dt; step(dt); draw(); if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); } requestAnimationFrame(frame); }
+function start() { audioInit(); S.started = true; $('title').classList.remove('on'); setTimeout(() => toast('Look for something a worker would wear. Try the alley.', 4), 600); }
+$('startBtn').onclick = start;
+$('againBtn').onclick = () => { S = fresh(); S.started = true; sus = 0; hidden = null; $('win').classList.remove('on'); guards.forEach(g => { g.x = g.home.x; g.y = g.home.y; g.mode = 'patrol'; g.route = null; }); paintBar(); paintIcons(); setGoal(); };
+Promise.all([load('bg', 'bg.png'), load('chars', 'chars.png'), load('items', 'items.png')]).then(() => {
+  $('heroes').innerHTML = ['rags_up', 'rags_down', 'guard', 'worker_down'].map(v => `<img src="${charURL(v, 3)}" alt="">`).join('');
+  paintSet(); paintBar(); paintIcons(); setGoal(); requestAnimationFrame(frame);
+});
+window.claude?.hot?.snapshot?.(() => ({ x: S.x, y: S.y, outfit: S.outfit, hood: S.hood, owned: S.owned }));
+window.__demo = { get S() { return S; }, guards, get sus() { return sus; }, canSee, findAct: () => findAct(), outOfPlace };
+}
+</script>
+</body>
+</html>

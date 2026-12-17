@@ -1,4 +1,4 @@
-﻿# Godot 4
+# Godot 4
 # .godot/ is the engine's own cache and is rebuilt on open.
 # The *.import files next to the assets are NOT ignored on purpose: they hold
 # the import settings and resource UIDs, and the project breaks without them.
@@ -18,3 +18,8 @@ export_presets.cfg
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Scratch screenshots taken while checking the HUD, and the .import
+# sidecars Godot generates for them.
+_*.png
+_*.png.import

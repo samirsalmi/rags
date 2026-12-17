@@ -9,8 +9,8 @@ drawn pixel by pixel from the Endesga 32 palette in `art.py`.
 | `houses.py` | Roof, wall, window and door parts |
 | `cast.py` | The named cast (Mags, the mentors, Lina, Teo, Halden...) |
 | `env.py` | Tents, campfire, forge, market stalls, Ledger House |
-| `world.py` | The Warren: shacks, alleys, clutter, people |
-| `warren_dark.py` | The Warren roofed over and lit like a place underground |
+| `world.py` | Shared props and people (shacks, fences, stalls, clutter), and the older Warren layouts |
+| `warren.py` | The Warren as the game uses it: lanes, districts, landmarks, lamps (rules in `docs/map-layout.md`) |
 | `town1400.py` | The home town as a 1400s–1500s kingdom market town |
 | `town1800.py` | Street layout shared by the town (the 1800s look itself was dropped) |
 | `export_godot.py` | Writes the maps into `godot/assets/maps/` and the cast into `godot/assets/sprites/cast.png` |
@@ -19,7 +19,8 @@ To regenerate everything the game uses:
 
 ```
 pip install pillow numpy scipy
-python art/export_godot.py
+python art/export_godot.py            # everything
+python art/export_godot.py warren     # only the maps or parts named: cast, town, road, warren
 ```
 
 Then let Godot re-import (open the editor, or run it with `--headless --import`).

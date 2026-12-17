@@ -168,38 +168,11 @@ def export_road():
 
 # ---------------- warren ----------------
 def export_warren():
-    import warren_dark as wd
-    no_people(world)
-    holder = {}
-    orig = world.Map.render
-    def grab(self):
-        im = orig(self); holder['m'] = self; return im
-    world.Map.render = grab
-    # rebuild the lighting pieces separately: ground lit, covers lit, light map
-    src = open(HERE + '/warren_dark.py').read()
-    a = src.index("    over_a = np.array(over)[..., 3:4] / 255.")
-    b = src.index("    return out")
-    patched = src[:a] + '''    over_np = np.array(over).astype(float)
-    base = np.array(img).astype(float)
-    ground = base.copy(); ground[..., :3] = base[..., :3] * light
-    cov = over_np.copy(); cov[..., :3] = over_np[..., :3] * light * .55
-    gim = Image.fromarray(np.clip(ground, 0, 255).astype('uint8'))
-    for (x, y, r) in lamps: gim.alpha_composite(lantern(), (int(x - 4), int(y - 10)))
-    g = np.zeros((H3, W3))
-    for (x, y, r) in lamps + [(cx, cy - 2, 40)]:
-        d = np.sqrt((xx - x) ** 2 + (yy - y) ** 2); g += np.clip(1 - d / 12, 0, 1) ** 2 * .5
-    ga = np.array(gim).astype(float); ga[..., :3] += g[..., None] * np.array([255, 170, 80])
-    out = (Image.fromarray(np.clip(ga, 0, 255).astype('uint8')), Image.fromarray(np.clip(cov, 0, 255).astype('uint8')),
-           Image.fromarray(np.clip(light / 1.35 * 255, 0, 255).astype('uint8'), 'RGB'), lamps)
-''' + src[b:]
-    ns = {'__file__': os.path.join(HERE, 'warren_dark.py')}
-    exec(compile(patched.replace("if __name__ == '__main__':", "if False:"), 'wd', 'exec'), ns)
-    ground, covers, lightmap, lamps = ns['build']()
-    world.Map.render = orig
-    m = holder['m']
+    import warren
+    ground, covers, lightmap, walk = warren.build()
     ground.save(f'{OUT}/warren_ground.png'); covers.save(f'{OUT}/warren_covers.png'); lightmap.save(f'{OUT}/warren_light.png')
-    walk_mask(world.path_mask(), m.solid).save(f'{OUT}/warren_walk.png')
-    print('warren', ground.size, len(lamps), 'lamps')
+    walk.save(f'{OUT}/warren_walk.png')
+    print('warren', ground.size)
 
 
 # ---------------- cast sprites ----------------
@@ -214,9 +187,12 @@ def export_cast():
 
 
 if __name__ == '__main__':
+    # python art/export_godot.py            -> everything
+    # python art/export_godot.py warren     -> only the maps named
     import os; os.makedirs(OUT, exist_ok=True)
-    export_cast()
+    want = set(sys.argv[1:]) or {'cast', 'town', 'road', 'warren'}
+    if 'cast' in want: export_cast()
     setup()
-    export_town()
-    export_road()
-    export_warren()
+    if 'town' in want: export_town()
+    if 'road' in want: export_road()
+    if 'warren' in want: export_warren()

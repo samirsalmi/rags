@@ -19,27 +19,27 @@ const DATA := {
 		"surface": "dirt",
 		"hub": true,
 		"spawns": {
-			"start": Vector2(388, 330),
+			"start": Vector2(420, 362),
 			"north": Vector2(448, 50),
-			"travel": Vector2(420, 330),
+			"travel": Vector2(476, 362),
 		},
 		"exits": [
 			{"rect": Rect2(400, 0, 100, 26), "to": "road", "spawn": "east"},
 		],
 		"on_enter": [["!met_mags", "mags_first"]],
 		"npcs": [
-			{"id": "mags", "who": "mags", "pos": Vector2(430, 280), "face": "down", "talk": [
+			{"id": "mags", "who": "mags", "pos": Vector2(506, 338), "face": "down", "talk": [
 				["read_notice & !day1_done", "mags_end"],
 				["day1_done", "mags_rest"],
 				["job_notice & !read_notice", "mags_job_again"],
 				["met:5 & !job_notice", "mags_job"],
 				["", "mags_meet_others"],
 			]},
-			{"id": "hob", "who": "hob", "pos": Vector2(752, 304), "talk": [["!met_hob", "hob_meet"], ["", "hob_idle"]]},
-			{"id": "nell", "who": "nell", "pos": Vector2(612, 214), "face": "left", "talk": [["!met_nell", "nell_meet"], ["day1_done", "nell_tomorrow"], ["", "nell_idle"]]},
-			{"id": "sim", "who": "sim", "pos": Vector2(680, 512), "talk": [["!met_sim", "sim_meet"], ["", "sim_idle"]]},
-			{"id": "brack", "who": "brack", "pos": Vector2(430, 120), "talk": [["!met_brack", "brack_meet"], ["job_notice & !has:notice & !read_notice", "brack_road"], ["", "brack_idle"]]},
-			{"id": "wren", "who": "wren", "pos": Vector2(270, 314), "face": "left", "talk": [
+			{"id": "hob", "who": "hob", "pos": Vector2(812, 352), "talk": [["!met_hob", "hob_meet"], ["", "hob_idle"]]},
+			{"id": "nell", "who": "nell", "pos": Vector2(600, 230), "face": "left", "talk": [["!met_nell", "nell_meet"], ["day1_done", "nell_tomorrow"], ["", "nell_idle"]]},
+			{"id": "sim", "who": "sim", "pos": Vector2(654, 556), "talk": [["!met_sim", "sim_meet"], ["", "sim_idle"]]},
+			{"id": "brack", "who": "brack", "pos": Vector2(398, 112), "talk": [["!met_brack", "brack_meet"], ["job_notice & !has:notice & !read_notice", "brack_road"], ["", "brack_idle"]]},
+			{"id": "wren", "who": "wren", "pos": Vector2(216, 332), "face": "left", "talk": [
 				["has:notice", "wren_reads"], ["!met_wren", "wren_meet"], ["", "wren_idle"]]},
 		],
 		"folk": 9,

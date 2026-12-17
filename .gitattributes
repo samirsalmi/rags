@@ -1,4 +1,4 @@
-﻿# Keep LF in the repo and in the working tree, so demo/ stays byte-identical
+# Keep LF in the repo and in the working tree, so demo/ stays byte-identical
 # to the published artifact it was copied from.
 * text=auto eol=lf
 

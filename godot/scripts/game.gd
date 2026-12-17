@@ -382,7 +382,17 @@ func do_throw() -> void:
 
 func begin_change(to_worker: bool) -> void:
 	var target := Player.Outfit.WORKER if to_worker else Player.Outfit.RAGS
-	if player.outfit == target or player.is_changing():
+	# Every refusal says why. A tap that makes the click sound and then does
+	# nothing reads as a broken button, not as a rule.
+	if player.is_hiding():
+		_hud.show_toast("Not while you are in the haystack.", 1.6)
+		return
+	if player.is_changing():
+		return
+	if player.outfit == target:
+		return
+	if to_worker and not player.owns_worker_coat:
+		_hud.show_toast("You have no worker's coat yet.", 1.8)
 		return
 	player.begin_change(target)
 	# The rustle plays as the change starts, not when it finishes: the 0.8s
@@ -399,6 +409,7 @@ func begin_change(to_worker: bool) -> void:
 ## Pulling the hood up or down. Routed through here so it makes a sound.
 func toggle_hood() -> void:
 	if player.is_hiding():
+		_hud.show_toast("Not while you are in the haystack.", 1.6)
 		return
 	player.toggle_hood()
 	audio.play("wear")

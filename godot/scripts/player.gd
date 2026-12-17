@@ -102,12 +102,17 @@ func pick_up_coat() -> void:
 func step(delta: float, move_input: Vector2) -> void:
 	if is_changing():
 		change_timer -= delta
+		# Pulse while half-dressed. Set here rather than in _draw: modulate
+		# is applied when the node renders, so _draw cannot touch it.
+		modulate.a = 0.55 + sin(float(Time.get_ticks_msec()) / 1000.0 * 30.0) * 0.3
 		if change_timer <= 0.0:
 			outfit = _pending_outfit
 			_refresh_variant()
 			outfit_changed.emit()
+			modulate.a = 1.0
 		is_moving = false
 		return
+	modulate.a = 1.0
 
 	var strength := minf(move_input.length(), 1.0)
 	# Shoving the stick while hidden climbs back out of the haystack.
@@ -159,3 +164,28 @@ func reset_after_caught() -> void:
 	has_deed = false
 	wanted = false
 	change_timer = 0.0
+
+
+## Bram is drawn differently while hiding and while changing, and both matter
+## more than they look: without them, hiding reads as standing in the open and
+## a change in progress reads as a button that did nothing.
+func _draw() -> void:
+	if is_hiding():
+		# In the haystack: no body, just two eyes peeking out, as the
+		# prototype does it. The node sits at the hide spot, so this is drawn
+		# relative to the player's own origin.
+		var eye := Color("#181425")
+		draw_rect(Rect2(-3.0, -6.0, 2.0, 1.0), eye)
+		draw_rect(Rect2(1.0, -6.0, 2.0, 1.0), eye)
+		return
+
+	super()
+
+	if is_changing():
+		# Sparks going round while half-dressed. The pulsing alpha that goes
+		# with them is set in step(): modulate is applied when the node is
+		# rendered, so setting it in here would do nothing.
+		var t := float(Time.get_ticks_msec()) / 1000.0
+		for i in range(6):
+			var a: float = t * 6.0 + float(i)
+			draw_rect(Rect2(cos(a) * 9.0, -12.0 + sin(a) * 9.0, 1.0, 1.0), Color("#c0cbdc"))

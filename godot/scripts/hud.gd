@@ -9,9 +9,19 @@
 
 extends CanvasLayer
 
-const BUTTON_MIN := 48
-const JOY_RADIUS := 55.0
-const JOY_DEADZONE := 8.0
+# Everything here is in the 480x270 design viewport, NOT device pixels.
+# That distinction is the whole game: on a 1080p phone the viewport is
+# scaled 4x, so a 20px button here lands as 80 real pixels, about 10mm of
+# glass, which is a comfortable thumb target. Sizing these as though they
+# were device pixels is what made the first build's HUD enormous.
+const SCREEN_H := 270
+const FONT_SIZE := 8
+const BUTTON_MIN := 20
+## The quick-bar buttons hold a 16x24 sprite at 1:1, plus a little padding.
+const QUICK_W := 22
+const QUICK_H := 30
+const JOY_RADIUS := 26.0
+const JOY_DEADZONE := 4.0
 
 var game: Node = null
 
@@ -25,6 +35,14 @@ var _throw_button := Button.new()
 var _rags_button := Button.new()
 var _worker_button := Button.new()
 var _hood_button := Button.new()
+var _mute_button := Button.new()
+
+## Atlas slices of chars.png for the quick-change buttons. The prototype
+## shows Bram wearing each outfit rather than its name, which reads faster
+## than a word and survives not speaking English. Hood up and hood down are
+## separate rows, so the icon follows the hood too.
+var _rags_icon: AtlasTexture = null
+var _worker_icon: AtlasTexture = null
 var _win_panel := PanelContainer.new()
 var _win_label := Label.new()
 
@@ -39,9 +57,11 @@ func _ready() -> void:
 	_build_flash()
 	_build_goal()
 	_build_quick_bar()
+	_build_mute_button()
 	_build_action_buttons()
 	_build_toast()
 	_build_win_panel()
+	_apply_font_sizes()
 	_drop_focus()
 	refresh()
 	set_process_unhandled_input(true)
@@ -56,10 +76,24 @@ func _ready() -> void:
 func _drop_focus() -> void:
 	for b in [
 		_act_button, _sneak_button, _throw_button,
-		_rags_button, _worker_button, _hood_button,
+		_rags_button, _worker_button, _hood_button, _mute_button,
 	]:
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func() -> void: game.audio.play("click"))
+
+
+## The default theme font is 16px. In a 270-tall viewport that is enormous -
+## two thirds the height of a person - so every piece of text is set to
+## FONT_SIZE instead. Done in one place so the HUD cannot drift apart.
+func _apply_font_sizes() -> void:
+	for b in [
+		_act_button, _sneak_button, _throw_button,
+		_rags_button, _worker_button, _hood_button, _mute_button,
+	]:
+		b.add_theme_font_size_override("font_size", FONT_SIZE)
+	for l in [_goal, _toast, _win_label]:
+		l.add_theme_font_size_override("font_size", FONT_SIZE)
+	_goal.add_theme_constant_override("shadow_offset_x", 1)
 
 
 func _build_flash() -> void:
@@ -70,7 +104,7 @@ func _build_flash() -> void:
 
 
 func _build_goal() -> void:
-	_goal.position = Vector2(10, 8)
+	_goal.position = Vector2(6, 4)
 	_goal.add_theme_color_override("font_color", Color("#ead4aa"))
 	_goal.add_theme_color_override("font_shadow_color", Color("#181425"))
 	_goal.add_theme_constant_override("shadow_offset_y", 1)
@@ -79,55 +113,97 @@ func _build_goal() -> void:
 
 func _build_quick_bar() -> void:
 	var bar := VBoxContainer.new()
-	bar.position = Vector2(10, 46)
-	bar.add_theme_constant_override("separation", 6)
+	bar.position = Vector2(6, 18)
+	bar.add_theme_constant_override("separation", 3)
 	add_child(bar)
 
-	_rags_button.text = "Rags"
-	_rags_button.custom_minimum_size = Vector2(BUTTON_MIN, BUTTON_MIN)
+	var sheet: Texture2D = load("res://assets/sprites/chars.png")
+	_rags_icon = _outfit_icon(sheet, MapData.VARIANTS.find("rags_down"))
+	_worker_icon = _outfit_icon(sheet, MapData.VARIANTS.find("worker_down"))
+
+	# The sprite is drawn at 1:1 inside the button and the viewport scaling
+	# enlarges it, so it stays on whole pixels. expand_icon would stretch it
+	# to the box and land on halves, which smears pixel art.
+	_rags_button.icon = _rags_icon
+	_rags_button.custom_minimum_size = Vector2(QUICK_W, QUICK_H)
 	_rags_button.pressed.connect(func() -> void: game.begin_change(false))
 	bar.add_child(_rags_button)
 
-	_worker_button.text = "Coat"
-	_worker_button.custom_minimum_size = Vector2(BUTTON_MIN, BUTTON_MIN)
+	_worker_button.icon = _worker_icon
+	_worker_button.custom_minimum_size = Vector2(QUICK_W, QUICK_H)
 	_worker_button.pressed.connect(func() -> void: game.begin_change(true))
 	bar.add_child(_worker_button)
 
 	_hood_button.text = "Hood"
-	_hood_button.custom_minimum_size = Vector2(BUTTON_MIN, BUTTON_MIN)
+	_hood_button.custom_minimum_size = Vector2(QUICK_W, 14)
 	_hood_button.pressed.connect(func() -> void: game.toggle_hood())
 	bar.add_child(_hood_button)
+
+
+## One standing frame out of chars.png: column 0 of the row for that variant,
+## the same frame the prototype draws into its quick-bar buttons.
+func _outfit_icon(sheet: Texture2D, row: int) -> AtlasTexture:
+	var tex := AtlasTexture.new()
+	tex.atlas = sheet
+	tex.region = Rect2(0, row * Actor.FRAME_H, Actor.FRAME_W, Actor.FRAME_H)
+	return tex
+
+
+## Mute, as the prototype has it. No fullscreen button: immersive mode makes
+## Android fullscreen already. No settings button yet - there is no settings
+## menu to open, and a button that does nothing is worse than none.
+func _build_mute_button() -> void:
+	_mute_button.text = "Sound"
+	_mute_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_mute_button.offset_left = -40
+	_mute_button.offset_top = 4
+	_mute_button.offset_right = -6
+	_mute_button.offset_bottom = 18
+	_mute_button.pressed.connect(func() -> void:
+		game.audio.muted = not game.audio.muted
+		_mute_button.text = "Muted" if game.audio.muted else "Sound"
+	)
+	add_child(_mute_button)
+
+
+## Place a control against the bottom-right corner: `w` x `h`, sitting
+## `up` pixels above the bottom, with a 10px margin from the right edge.
+## Anchored controls take their size from their offsets, so all four are set.
+func _place_br(c: Control, w: float, h: float, up: float) -> void:
+	c.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	c.offset_right = -10.0
+	c.offset_left = -10.0 - w
+	c.offset_bottom = -up
+	c.offset_top = -up - h
+	c.clip_text = true if c is Button else false
 
 
 func _build_action_buttons() -> void:
 	# Anchored bottom-right: right-handed by default. Left-handed layout is
 	# a settings toggle in the prototype and is still to do here.
-	_act_button.custom_minimum_size = Vector2(76, 76)
-	_act_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_act_button.position = Vector2(-92, -104)
+	# All four offsets, not position + custom_minimum_size. With both anchors
+	# at 1 the size IS the offsets, so setting position alone left these
+	# buttons sized by accident - Sneak came out 42x68 and ran off the edge.
+	_place_br(_act_button, 46, 40, 10)
 	_act_button.pressed.connect(func() -> void: game.do_action())
 	add_child(_act_button)
 
 	_sneak_button.text = "Sneak"
 	_sneak_button.toggle_mode = true
-	_sneak_button.custom_minimum_size = Vector2(BUTTON_MIN, BUTTON_MIN)
-	_sneak_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_sneak_button.position = Vector2(-80, -170)
+	_place_br(_sneak_button, 46, 18, 76)
 	_sneak_button.toggled.connect(func(on: bool) -> void: game.player.sneaking = on)
 	add_child(_sneak_button)
 
 	_throw_button.text = "Throw"
-	_throw_button.custom_minimum_size = Vector2(BUTTON_MIN, BUTTON_MIN)
-	_throw_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_throw_button.position = Vector2(-168, -104)
+	_place_br(_throw_button, 46, 18, 54)
 	_throw_button.pressed.connect(func() -> void: game.do_throw())
 	add_child(_throw_button)
 
 
 func _build_toast() -> void:
 	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.position = Vector2(-180, -230)
-	_toast.custom_minimum_size = Vector2(360, 0)
+	_toast.position = Vector2(-90, -94)
+	_toast.custom_minimum_size = Vector2(180, 0)
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.add_theme_color_override("font_color", Color("#ead4aa"))
@@ -138,8 +214,8 @@ func _build_toast() -> void:
 
 func _build_win_panel() -> void:
 	_win_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_win_panel.position = Vector2(-200, -80)
-	_win_panel.custom_minimum_size = Vector2(400, 160)
+	_win_panel.position = Vector2(-100, -34)
+	_win_panel.custom_minimum_size = Vector2(200, 68)
 	_win_panel.visible = false
 	_win_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_win_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -153,8 +229,13 @@ func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		_toast.modulate.a = minf(1.0, _toast_timer * 2.0)
-	_act_button.text = game.current_action()
-	_act_button.disabled = _act_button.text == ""
+	# The action button keeps its place even with nothing to do: an empty
+	# disabled Button draws nothing at all, so the biggest target on screen
+	# would blink out of existence and the thumb would lose where it lives.
+	var action: String = game.current_action()
+	_act_button.disabled = action == ""
+	_act_button.text = action if action != "" else "–"
+	_act_button.modulate.a = 1.0 if action != "" else 0.4
 	_flash.color.a = maxf(0.0, _flash.color.a - delta * 1.2)
 
 	# While a finger is down, feed the stick into the game every frame.
@@ -192,10 +273,19 @@ func refresh() -> void:
 	if game == null:
 		return
 	var p: Player = game.player
+	# Greyed out while busy as well as while already worn, so the bar shows
+	# what is actually available instead of refusing the tap afterwards.
+	var busy := p.is_changing() or p.is_hiding()
 	_worker_button.visible = p.owns_worker_coat
-	_worker_button.disabled = p.outfit == Player.Outfit.WORKER
-	_rags_button.disabled = p.outfit == Player.Outfit.RAGS
+	_worker_button.disabled = busy or p.outfit == Player.Outfit.WORKER
+	_rags_button.disabled = busy or p.outfit == Player.Outfit.RAGS
+	_hood_button.disabled = busy
 	_hood_button.text = "Hood up" if p.hood_up else "Hood down"
+	# The quick-bar portraits wear the hood too, so the buttons show what
+	# tapping them would actually put you in.
+	var suffix := "_up" if p.hood_up else "_down"
+	_rags_icon.region.position.y = MapData.VARIANTS.find("rags" + suffix) * Actor.FRAME_H
+	_worker_icon.region.position.y = MapData.VARIANTS.find("worker" + suffix) * Actor.FRAME_H
 	_goal.text = _goal_text(p)
 
 

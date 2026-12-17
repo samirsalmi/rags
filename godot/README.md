@@ -169,6 +169,23 @@ the *engine* sees them, and exits non-zero if any is not what was intended.
 > want to know what is actually in force, and keep explanations in this README
 > instead of in that file, where they will not survive.
 
+## Putting it on a phone
+
+The Android toolchain is set up on this machine and a signed debug APK builds
+in about 12 seconds:
+
+```powershell
+& $GODOT --headless --path godot --export-debug "Android"
+```
+
+It lands at `build/rags-debug.apk` — roughly 26 MB, `com.samirsalmi.rags`,
+arm64-v8a, minSdk 24, targetSdk 36. `build/`, `*.apk` and `export_presets.cfg`
+are all gitignored: the preset holds keystore passwords and this repo is
+public.
+
+Full setup, how to redo it elsewhere, and how to verify a build without a
+phone: `../docs/android-export.md`.
+
 ## Known rough edges
 
 Found by reading, not by playing — so this list is certainly incomplete:

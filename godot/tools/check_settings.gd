@@ -16,6 +16,9 @@ const WANT := {
 	"display/window/handheld/orientation": 0,
 	"rendering/textures/canvas_textures/default_texture_filter": 0,
 	"rendering/renderer/rendering_method": "mobile",
+	# Android export refuses to run without this, and nothing else notices it
+	# is missing until the export fails.
+	"rendering/textures/vram_compression/import_etc2_astc": true,
 }
 
 const EXPECTED_ACTIONS := [

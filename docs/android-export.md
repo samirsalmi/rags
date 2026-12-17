@@ -1,60 +1,113 @@
 # Getting Rags onto your phone
 
-Written out as settings to click rather than committed as `export_presets.cfg`,
-and that is deliberate: Godot writes your **keystore path and passwords** into
-that file. The repo is public, so a committed preset is one careless `git add`
-away from publishing your signing key. Keep it untracked — `.gitignore` already
-covers it.
+The setup below is **already done on this machine** — it is written out so it
+can be redone on another, and so the choices are on the record.
 
-Do this once. After that, exporting is one button.
+`export_presets.cfg` exists locally but is **not committed**, and that is
+deliberate: Godot writes the keystore path and passwords into it. This repo is
+public, so a committed preset is one careless `git add` away from publishing a
+signing key. `.gitignore` already covers it.
 
-## One-time setup
+## What is installed
 
-**1. Android build tools.** Install [Android Studio](https://developer.android.com/studio).
-You do not need to open a project in it; Godot only wants the SDK it ships with.
+| Piece | Where | Note |
+| --- | --- | --- |
+| JDK | `C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot` | Microsoft OpenJDK 17, via `winget` |
+| Android SDK | `C:\Users\samir\Android\Sdk` | Command-line tools only — no Android Studio |
+| Export templates | `%APPDATA%\Godot\export_templates\4.8.stable` | 36 files, ~2 GB |
+| Debug keystore | `%APPDATA%\Godot\keystores\debug.keystore` | alias `androiddebugkey`, password `android` |
 
-**2. Point Godot at it.** In Godot: *Editor → Editor Settings → Export → Android*.
-Set **Android SDK Path**, usually:
+> **Not under `AppData\Local`.** The SDK deliberately lives in
+> `C:\Users\samir\Android\Sdk`. Tooling that writes a *new* folder directly
+> into `%LOCALAPPDATA%` can land in a per-application overlay rather than on
+> the real filesystem, which looks like a successful install until something
+> outside that application tries to run it. Keeping the SDK out of `AppData`
+> avoids the whole class of problem.
 
-```
-C:\Users\samir\AppData\Local\Android\Sdk
-```
+## Redoing it elsewhere
 
-Godot shows a green tick when it is happy.
-
-**3. A debug keystore.** Every Android build must be signed, even for testing.
-Generate one with the JDK that came with Android Studio:
+**1. A JDK.** Android Studio is not needed — Godot only wants the SDK and a JDK.
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\..\..\Programs\Android Studio\jbr\bin\keytool.exe" -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+winget install --id Microsoft.OpenJDK.17 --accept-package-agreements --silent
 ```
 
-If `keytool` is not there, find it under your Android Studio install in
-`jbr\bin\keytool.exe`. Put `debug.keystore` somewhere outside the repo —
-`C:\Users\samir\.android\debug.keystore` is the conventional spot.
+**2. Android SDK command-line tools.** Download
+`commandlinetools-win-*_latest.zip` from
+<https://developer.android.com/studio#command-line-tools-only> (~136 MB) and
+extract so that `sdkmanager.bat` ends up at
+`<sdk>\cmdline-tools\latest\bin\sdkmanager.bat`. Google ships the zip with a
+plain `cmdline-tools\` folder, so it has to be renamed to `latest`.
 
-Then in *Editor Settings → Export → Android*, set **Debug Keystore** to that
-file, with user `androiddebugkey` and password `android`.
+**3. Accept the licences, then install the packages.** The versions come from
+Godot's own `config.gradle` inside `android_source.zip` — check them there
+rather than guessing, because they move with each Godot release. For 4.8:
 
-**4. Export templates.** In Godot: *Editor → Manage Export Templates → Download
-and Install*. About 800 MB.
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot'
+& "$env:USERPROFILE\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat" --licenses
+& "$env:USERPROFILE\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat" "platform-tools" "platforms;android-36" "build-tools;36.1.0"
+```
+
+About 413 MB. The **NDK is not needed** — Godot's prebuilt template ships the
+native libraries, and the NDK is only required for a custom source build.
+
+**4. A debug keystore.** Every Android build must be signed, even for testing.
+
+```powershell
+& "C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot\bin\keytool.exe" -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+```
+
+**5. Export templates.** In Godot: *Editor → Manage Export Templates → Download
+and Install*, or fetch the `.tpz` and unzip its `templates/` folder to
+`%APPDATA%\Godot\export_templates\<version>` — the folder must be named exactly
+what the archive's `version.txt` says.
+
+**6. Point Godot at it.** *Editor → Editor Settings → Export → Android*: the
+SDK path, the JDK path, and the debug keystore. Godot shows a green tick when
+it is satisfied.
 
 ## The export preset
 
-*Project → Export → Add → Android*, then:
+Already written to `godot/export_presets.cfg`. The settings that matter:
 
 | Setting | Value | Why |
 | --- | --- | --- |
 | Unique Name | `com.samirsalmi.rags` | Must stay the same forever once on Play |
 | Name | Rags | |
 | Versions → Code | `1`, going up every Play upload | Play rejects a repeated code |
-| Versions → Name | `0.1.0` | What players see |
-| Screen → Orientation | Landscape | Matches `project.godot` |
-| Screen → Immersive Mode | On | Hides the system bars |
+| Versions → Name | `0.1` | What players see |
+| Orientation | Landscape | From `project.godot` |
+| Immersive Mode | On | Hides the system bars |
 | Architectures | `arm64-v8a` only | Every phone since ~2017; halves the file |
-| Texture Format | Leave default | Irrelevant for 2D pixel art |
+| Use Gradle Build | Off | Prebuilt template, so no NDK needed |
 
 Leave the release keystore blank until you are actually shipping.
+
+> **ETC2/ASTC is required.** Android export refuses to run without
+> `rendering/textures/vram_compression/import_etc2_astc=true` in
+> `project.godot`. It is set. Textures re-import when it changes, so the first
+> build after toggling it is slower.
+
+## Building
+
+```powershell
+& $GODOT --headless --path godot --export-debug "Android"
+```
+
+Output goes to `build/rags-debug.apk`, signed with the debug keystore. Roughly
+26 MB and about 12 seconds. `build/` and `*.apk` are gitignored.
+
+To check a build is sound without a phone:
+
+```powershell
+& "$SDK\build-tools\36.1.0\apksigner.bat" verify --print-certs build\rags-debug.apk
+& "$SDK\build-tools\36.1.0\aapt2.exe" dump badging build\rags-debug.apk
+```
+
+Expect `CN=Android Debug`, `package: name='com.samirsalmi.rags'`,
+`minSdkVersion:'24'`, `targetSdkVersion:'36'` and
+`native-code: 'arm64-v8a'`.
 
 ## Running it on your phone
 
@@ -65,9 +118,15 @@ Leave the release keystore blank until you are actually shipping.
 4. In Godot, the phone appears in the top-right toolbar. Press the small
    Android icon, or **Ctrl+Shift+R**, and it installs and launches.
 
-If the phone does not show up, check `adb devices` from the SDK's
-`platform-tools` folder. "unauthorized" means you missed the prompt on the
-phone.
+Or install the APK directly:
+
+```powershell
+& "$SDK\platform-tools\adb.exe" devices
+& "$SDK\platform-tools\adb.exe" install -r build\rags-debug.apk
+```
+
+If the phone does not show up, `adb devices` is the place to look.
+"unauthorized" means the prompt on the phone was missed.
 
 ## What to check on every build
 

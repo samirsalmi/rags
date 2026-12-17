@@ -52,6 +52,11 @@ scripts/
   world_overlay.gd   Vision cones, items, pebble, suspicion meter
   game.gd            The rules: suspicion, the alarm, caught, won
   hud.gd             Touch joystick, buttons, toasts
+tests/
+  check_level.gd     The plan's automatic checks — see below
+tools/
+  setup_input.gd     Writes the input map into project.godot
+  check_settings.gd  Reports the settings and key bindings actually in force
 assets/sprites/      bg.png, chars.png, items.png — copied from the prototype
 ```
 
@@ -80,6 +85,34 @@ west gate is walkable end to end, that every guard can complete its patrol
 loop, that all three haystacks are reachable, and that the chest is inside the
 yard while the coat is outside it — which is what makes the disguise the point
 of the level rather than decoration. Exits non-zero on failure, ready for CI.
+
+## Tools
+
+Both run headless, like the checks above. `GODOT` below is the path to
+`Godot_v4.8-stable_win64_console.exe`.
+
+**`tools/check_settings.gd`** prints the project settings and key bindings as
+the *engine* sees them, and exits non-zero if any is not what was intended.
+
+```powershell
+& $GODOT --headless --path godot --script res://tools/check_settings.gd
+```
+
+**`tools/setup_input.gd`** writes the input map into `project.godot`. Edit its
+`ACTIONS` dictionary to change a binding, then re-run it. Safe to run twice.
+
+```powershell
+& $GODOT --headless --path godot --script res://tools/setup_input.gd
+```
+
+> **`project.godot` is engine-managed.** Anything that calls
+> `ProjectSettings.save()` — the editor, or `setup_input.gd` — rewrites the
+> whole file. It strips comments, and it drops any value that equals an engine
+> default. That is why the file has no comments and no explicit landscape
+> orientation: landscape *is* the default, so Godot removed the line. Nothing
+> changed. Run `check_settings.gd` rather than reading `project.godot` when you
+> want to know what is actually in force, and keep explanations in this README
+> instead of in that file, where they will not survive.
 
 ## Known rough edges
 

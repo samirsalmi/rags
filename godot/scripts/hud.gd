@@ -42,8 +42,20 @@ func _ready() -> void:
 	_build_action_buttons()
 	_build_toast()
 	_build_win_panel()
+	_drop_focus()
 	refresh()
 	set_process_unhandled_input(true)
+
+
+## Touch buttons must never take keyboard focus. Otherwise Space, which is
+## the interact key, also activates whichever button Godot focused last, and
+## every press fires twice.
+func _drop_focus() -> void:
+	for b in [
+		_act_button, _sneak_button, _throw_button,
+		_rags_button, _worker_button, _hood_button,
+	]:
+		b.focus_mode = Control.FOCUS_NONE
 
 
 func _build_flash() -> void:
@@ -167,6 +179,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			game.set_move_input(Vector2.ZERO)
 	elif event is InputEventScreenDrag and event.index == _joy_touch:
 		_joy_point = event.position
+
+
+## Keep the on-screen button in step when sneak is toggled from the keyboard.
+## Uses the no-signal setter so it does not bounce back into the game.
+func set_sneak(on: bool) -> void:
+	_sneak_button.set_pressed_no_signal(on)
 
 
 func refresh() -> void:

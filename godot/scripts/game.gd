@@ -48,7 +48,11 @@ var _folk_spots: Array[Vector2] = []
 var _folk_routes: Array = []
 var _folk_waits: PackedFloat32Array = PackedFloat32Array()
 
-@onready var _move_input := Vector2.ZERO
+## What the player is asking for this frame, after keyboard and touch are
+## resolved against each other.
+var _move_input := Vector2.ZERO
+## The on-screen stick's current value, written by the HUD.
+var _touch_input := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -143,16 +147,26 @@ func _process(delta: float) -> void:
 
 
 func _read_input() -> void:
-	# Keyboard for desktop testing; the on-screen stick writes into
-	# _move_input directly from the HUD.
-	var kb := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	if kb != Vector2.ZERO:
-		_move_input = kb
+	# Keyboard wins while a key is held, otherwise the on-screen stick does.
+	# Kept this way round so a desktop tester can grab the keyboard without
+	# the stick's last value sticking, and a phone never sees the keyboard.
+	var kb := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	_move_input = kb if kb != Vector2.ZERO else _touch_input
+
+	# Sneak toggles rather than being held: on a phone there is no spare
+	# thumb to hold anything, so the keyboard matches the touch button.
+	if Input.is_action_just_pressed("sneak"):
+		player.sneaking = not player.sneaking
+		_hud.set_sneak(player.sneaking)
+	if Input.is_action_just_pressed("throw_pebble"):
+		do_throw()
+	if Input.is_action_just_pressed("interact"):
+		do_action()
 
 
 ## Called by the HUD's virtual joystick.
 func set_move_input(v: Vector2) -> void:
-	_move_input = v
+	_touch_input = v
 
 
 func _step_pickups() -> void:

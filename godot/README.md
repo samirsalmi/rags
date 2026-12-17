@@ -12,9 +12,29 @@ missing, and the HUD layout in particular was written blind.
 Install Godot 4.8 or newer, then *Import* and pick `project.godot` in this
 folder. Press F5 to play.
 
-Keyboard, for testing on a desktop: arrow keys to walk. The sneak, throw and
-action buttons are on-screen only for now — wiring them to keys is an early
-to-do.
+### Controls
+
+Keyboard, for testing on a desktop:
+
+| Key | Does |
+| --- | --- |
+| Arrows or WASD | Walk |
+| Shift | Sneak on/off |
+| Q | Throw a pebble |
+| Space or E | Take the deed, hide, leave a haystack |
+
+Bound to **physical** key positions, so WASD stays under the same fingers on
+an AZERTY keyboard. Sneak toggles rather than being held, matching the touch
+button — on a phone there is no spare thumb to hold anything.
+
+On a phone: drag anywhere to walk (the stick appears under your thumb), and
+use the on-screen buttons.
+
+The keyboard is a testing convenience. The phone is the target, and the touch
+controls are what get tuned.
+
+To change a binding, use *Project → Project Settings → Input Map*, or edit
+`tools/setup_input.gd` and re-run it (see below).
 
 ## How it is put together
 

@@ -14,16 +14,21 @@ part-time work across eight milestones.
 docs/
   game-design-document.md   What to build — the full design (574 lines)
   production-plan.md        When to build it — tools, milestones, testing, release, risks
+  android-export.md         Getting a build onto your phone
 demo/
   index.html                The browser prototype: one street, stealth, disguises
   bg.png                    Street background (480×288)
   chars.png                 Character sheet, 8 variants × 4 directions × 4 frames (16×24 each)
   items.png                 Items: coat, deed, chest, open chest, pebble
+godot/                      The real game — milestone 1, the demo rebuilt in Godot 4
 ```
 
 The `demo/` folder is the **browser prototype**, not the game. It exists to prove the
 stealth loop is fun before any Godot work starts. It is the reference to port from,
 not code to reuse.
+
+The `godot/` folder is the game proper. It compiles on Godot 4.8 and passes its
+level checks, but **nobody has played it yet**. See `godot/README.md`.
 
 ## Running the prototype
 

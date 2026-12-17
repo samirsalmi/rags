@@ -1,15 +1,18 @@
-﻿# Godot
+﻿# Godot 4
+# .godot/ is the engine's own cache and is rebuilt on open.
+# The *.import files next to the assets are NOT ignored on purpose: they hold
+# the import settings and resource UIDs, and the project breaks without them.
 .godot/
-.import/
-export.cfg
-export_presets.cfg
-*.translation
+godot/android/build/
 
-# Builds
+# Export output and signing material. Never commit a keystore: this repo is
+# public, and the keystore is what proves a Play upload is yours.
 build/
 *.apk
 *.aab
 *.keystore
+*.jks
+export_presets.cfg
 
 # OS
 Thumbs.db

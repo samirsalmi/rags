@@ -1,0 +1,91 @@
+# The Godot project
+
+Milestone 1: the one-street demo, rebuilt from `../demo/index.html`.
+
+**State:** compiles clean on Godot 4.8, runs headless without errors, and all
+21 level checks pass. It has **not been played by a human yet** — nobody has
+seen it move. Everything below the line "What is not here yet" is still
+missing, and the HUD layout in particular was written blind.
+
+## Opening it
+
+Install Godot 4.8 or newer, then *Import* and pick `project.godot` in this
+folder. Press F5 to play.
+
+Keyboard, for testing on a desktop: arrow keys to walk. The sneak, throw and
+action buttons are on-screen only for now — wiring them to keys is an early
+to-do.
+
+## How it is put together
+
+```
+project.godot        Mobile renderer, 480x270 viewport, nearest-neighbour, landscape
+icon.svg
+scenes/main.tscn     One node, running game.gd. Everything else is built in code.
+scripts/
+  tuning.gd          Every number worth arguing about, in one place
+  map_data.gd        The street: collision grid, spawn points, patrol routes
+  grid_nav.gd        Grid collision, BFS routes, line of sight
+  actor.gd           Base for anyone drawn from chars.png
+  player.gd          Bram: outfits, hood, hiding, sneaking
+  guard.gd           Patrol, post, vision cone, investigate, give up
+  world_overlay.gd   Vision cones, items, pebble, suspicion meter
+  game.gd            The rules: suspicion, the alarm, caught, won
+  hud.gd             Touch joystick, buttons, toasts
+assets/sprites/      bg.png, chars.png, items.png — copied from the prototype
+```
+
+Two scaffold decisions worth knowing, because both are meant to be undone:
+
+**Collision is done by hand**, against the grid in `map_data.gd`, not by
+Godot's physics. That is so this build and the browser prototype move
+identically while the stealth is being tuned — if they feel different, it is
+the tuning, not the engine. When the real tile art lands, swap to a
+`TileMapLayer` with collision and `CharacterBody2D`.
+
+**Everything is built in code**, not laid out in the editor. It keeps the
+scaffold to one scene file, which is easier to review than a binary-ish
+`.tscn`. The HUD especially will be far nicer to rebuild visually.
+
+## Automatic checks
+
+The production plan wants these running after every change. No editor needed:
+
+```powershell
+& "$env:USERPROFILE\Desktop\Godot_v4.8-stable_win64_console.exe" --headless --path godot --script res://tests/check_level.gd
+```
+
+It verifies that nothing spawns inside a wall, that start → coat → chest →
+west gate is walkable end to end, that every guard can complete its patrol
+loop, that all three haystacks are reachable, and that the chest is inside the
+yard while the coat is outside it — which is what makes the disguise the point
+of the level rather than decoration. Exits non-zero on failure, ready for CI.
+
+## Known rough edges
+
+Found by reading, not by playing — so this list is certainly incomplete:
+
+- **HUD layout is guesswork.** The buttons use anchor presets with hand-picked
+  offsets and have never been looked at. Expect them in the wrong places,
+  especially on a phone. This is the first thing to fix in the editor.
+- **Fonts are wrong.** The guard `?`/`!` marks and the suspicion reason use
+  `ThemeDB.fallback_font` at 5–8px. The prototype uses Pixelify Sans, which
+  still needs importing; until then the text will not match the pixel art.
+- **`window/handheld/orientation=0`** is an enum index whose meaning has moved
+  between Godot versions. If the phone comes up portrait, set it in *Project
+  Settings* and keep whatever value the editor writes.
+- **Nothing has been timed on a phone.** The camera smoothing, the joystick
+  deadzone and the walk speed all felt right in a browser at 60fps; none of
+  that transfers automatically.
+
+## What is not here yet
+
+Carried over from the demo checklist in `../docs/production-plan.md`:
+
+- [ ] Sound. The prototype synthesises everything with WebAudio; Godot needs
+      real files. jsfxr can export WAVs that match.
+- [ ] The settings menu: fixed vs floating stick, left-handed layout, vibration
+- [ ] Title screen and the "play again" loop
+- [ ] The hidden test menu, which the plan wants in from the start
+- [ ] Keyboard bindings for sneak, throw and act
+- [ ] Final art. Everything here is the prototype's placeholder pixels.

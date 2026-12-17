@@ -59,13 +59,22 @@ var _move_input := Vector2.ZERO
 var _touch_input := Vector2.ZERO
 
 
+var audio: Audio
+
+
 func _ready() -> void:
+	_build_audio()
 	_build_background()
 	_build_actors()
 	_build_overlay()
 	_build_camera()
 	_build_hud()
 	_build_debug_menu()
+
+
+func _build_audio() -> void:
+	audio = Audio.new()
+	add_child(audio)
 
 
 func _build_background() -> void:
@@ -79,6 +88,7 @@ func _build_background() -> void:
 func _build_actors() -> void:
 	player = Player.new()
 	player.made_noise.connect(_on_noise)
+	player.footstep.connect(audio.play_step)
 	add_child(player)
 
 	for i in MapData.GUARD_ROUTES.size():
@@ -193,6 +203,7 @@ func set_move_input(v: Vector2) -> void:
 func _step_pickups() -> void:
 	if not player.owns_worker_coat and player.tile_pos.distance_to(MapData.COAT) < 0.9:
 		player.pick_up_coat()
+		audio.play("pick")
 		_hud.show_toast(
 			"A worker's coat on the washing line. Tap it in the bar to wear it, out of sight.", 4.0
 		)
@@ -206,6 +217,7 @@ func _step_alarm(delta: float) -> void:
 	if alarm_timer > 0.0:
 		alarm_timer -= delta
 		if alarm_timer <= 0.0:
+			audio.play("alarm")
 			if witnessed and player.outfit == Player.Outfit.WORKER:
 				player.wanted = true
 				_hud.show_toast(
@@ -235,6 +247,7 @@ func _step_pebble(delta: float) -> void:
 	pebble_t += delta / Tuning.THROW_FLIGHT_TIME
 	if pebble_t >= 1.0:
 		pebble_active = false
+		audio.play("land")
 		_on_noise(pebble_to, Tuning.THROW_NOISE_RADIUS)
 
 
@@ -251,7 +264,11 @@ func _step_guards(delta: float) -> void:
 		# Being seen only matters if you look wrong. A beggar on the street
 		# is invisible in the way that matters.
 		var reacting := sees and out_of_place
+		var was_seeing := g.sees_player
 		g.step(delta, player.tile_pos, reacting)
+		# The sting fires on the moment of being noticed, not every frame.
+		if g.sees_player and not was_seeing:
+			audio.play("spot")
 		g.set_loud(suspicion > 0.6)
 		if reacting:
 			var d := player.tile_pos.distance_to(g.tile_pos)
@@ -267,6 +284,7 @@ func _step_guards(delta: float) -> void:
 
 	if suspicion >= 1.0 and caught_timer <= 0.0:
 		caught_timer = Tuning.CAUGHT_TIME
+		audio.play("caught")
 		_hud.flash()
 
 
@@ -314,12 +332,14 @@ func do_action() -> void:
 	match current_action():
 		"Leave":
 			player.leave_hiding()
+			audio.play("hide")
 		"Take deed":
 			_take_deed()
 		"Hide":
 			for spot in MapData.HIDE_SPOTS:
 				if player.tile_pos.distance_to(Vector2(spot.x + 0.5, spot.y + 0.9)) < 1.45:
 					player.enter_hiding(spot)
+					audio.play("hide")
 					if _anyone_sees():
 						suspicion = minf(1.0, suspicion + Tuning.SUS_SEEN_HIDING)
 						_hud.show_toast("They saw you dive in!", 2.5)
@@ -332,6 +352,7 @@ func _take_deed() -> void:
 	if _anyone_sees() or elapsed - last_seen_in_yard < Tuning.WITNESS_WINDOW:
 		witnessed = true
 	alarm_timer = Tuning.ALARM_DELAY
+	audio.play("deed")
 	_hud.show_toast("You have the deed! Now get it out of town.", 3.2)
 
 
@@ -339,6 +360,7 @@ func do_throw() -> void:
 	if won or player.is_hiding() or _throw_cooldown > 0.0 or caught_timer > 0.0:
 		return
 	_throw_cooldown = Tuning.THROW_COOLDOWN
+	audio.play("throw")
 	var dir := {
 		"right": Vector2.RIGHT, "left": Vector2.LEFT,
 		"up": Vector2.UP, "down": Vector2.DOWN,
@@ -363,12 +385,24 @@ func begin_change(to_worker: bool) -> void:
 	if player.outfit == target or player.is_changing():
 		return
 	player.begin_change(target)
+	# The rustle plays as the change starts, not when it finishes: the 0.8s
+	# of standing there helpless is the cost, and it should be audible.
+	audio.play("wear")
 	# Changing in the open is the classic mistake, so it costs a lot.
 	if _anyone_sees():
 		suspicion = minf(1.0, suspicion + Tuning.SUS_SEEN_CHANGING)
 		suspicion_reason = "Seen changing clothes"
 		reason_timer = 3.0
 		_hud.show_toast("Someone saw you change!", 2.5)
+
+
+## Pulling the hood up or down. Routed through here so it makes a sound.
+func toggle_hood() -> void:
+	if player.is_hiding():
+		return
+	player.toggle_hood()
+	audio.play("wear")
+	_hud.refresh()
 
 
 func _anyone_sees() -> bool:
@@ -397,6 +431,7 @@ func _throw_out() -> void:
 
 func _win() -> void:
 	won = true
+	audio.play("win")
 	_hud.show_win(elapsed, times_caught)
 
 

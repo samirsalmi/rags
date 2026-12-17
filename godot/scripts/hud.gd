@@ -50,12 +50,16 @@ func _ready() -> void:
 ## Touch buttons must never take keyboard focus. Otherwise Space, which is
 ## the interact key, also activates whichever button Godot focused last, and
 ## every press fires twice.
+##
+## Every button also gets a click, so a tap that does nothing — a disabled
+## action, an outfit you are already wearing — still feels answered.
 func _drop_focus() -> void:
 	for b in [
 		_act_button, _sneak_button, _throw_button,
 		_rags_button, _worker_button, _hood_button,
 	]:
 		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func() -> void: game.audio.play("click"))
 
 
 func _build_flash() -> void:
@@ -91,10 +95,7 @@ func _build_quick_bar() -> void:
 
 	_hood_button.text = "Hood"
 	_hood_button.custom_minimum_size = Vector2(BUTTON_MIN, BUTTON_MIN)
-	_hood_button.pressed.connect(func() -> void:
-		game.player.toggle_hood()
-		refresh()
-	)
+	_hood_button.pressed.connect(func() -> void: game.toggle_hood())
 	bar.add_child(_hood_button)
 
 

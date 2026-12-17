@@ -53,11 +53,14 @@ scripts/
   game.gd            The rules: suspicion, the alarm, caught, won
   hud.gd             Touch joystick, buttons, toasts
   debug_menu.gd      The test menu — debug builds only
+  audio.gd           Eight-voice sound effect playback
+assets/sfx/          14 generated WAVs — see Sound below
 tests/
   check_level.gd     The plan's automatic checks — see below
 tools/
   setup_input.gd     Writes the input map into project.godot
   check_settings.gd  Reports the settings and key bindings actually in force
+  make_sfx.gd        Generates the sound effects
 assets/sprites/      bg.png, chars.png, items.png — copied from the prototype
 ```
 
@@ -86,6 +89,36 @@ west gate is walkable end to end, that every guard can complete its patrol
 loop, that all three haystacks are reachable, and that the chest is inside the
 yard while the coat is outside it — which is what makes the disguise the point
 of the level rather than decoration. Exits non-zero on failure, ready for CI.
+
+## Sound
+
+The browser prototype has no audio files — it synthesises everything with
+WebAudio. Those recipes *are* the sound design and were already tuned, so
+`tools/make_sfx.gd` ports them and writes 14 WAVs into `assets/sfx/`:
+
+- Footsteps on stone, dirt and planks (planks are the yard, duller and louder)
+- Picking something up, changing clothes, hiding
+- Spotted, the merchant's alarm, caught
+- Taking the deed, throwing a pebble, it landing, winning, a UI click
+
+The WAVs are committed, so the game runs without anyone generating them. To
+change a sound, edit the `SOUNDS` dictionary in `make_sfx.gd` and re-run it;
+the noise seed is fixed, so unchanged sounds stay byte-identical and will not
+show up as spurious diffs.
+
+```powershell
+& $GODOT --headless --path godot --script res://tools/make_sfx.gd
+```
+
+> **Keep the import at PCM.** Godot 4.4+ defaults new WAVs to `compress/mode=2`
+> (QOA, lossy). The `.import` files here are set to `0` instead. At 165 KB
+> total there is nothing worth saving, and lossy compression smears the sharp
+> transients that make a footstep read as a footstep. If you add a sound,
+> check its `.import` file says `compress/mode=0`.
+
+Playback is `scripts/audio.gd`: eight voices, round-robin, so a footstep
+landing under a blaring alarm does not cut it off. Footsteps get ±8% random
+pitch so they do not sound like a machine gun. Mute is in the test menu.
 
 ## The test menu
 
@@ -157,8 +190,7 @@ Found by reading, not by playing — so this list is certainly incomplete:
 
 Carried over from the demo checklist in `../docs/production-plan.md`:
 
-- [ ] Sound. The prototype synthesises everything with WebAudio; Godot needs
-      real files. jsfxr can export WAVs that match.
+- [ ] Music, and any ambience. Only effects exist so far.
 - [ ] The settings menu: fixed vs floating stick, left-handed layout, vibration
 - [ ] Title screen and the "play again" loop
 - [ ] Final art. Everything here is the prototype's placeholder pixels.

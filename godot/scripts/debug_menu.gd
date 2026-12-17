@@ -100,6 +100,7 @@ func _build() -> void:
 
 	_heading("Cheats")
 	_toggle("Invisible to guards", func(on: bool) -> void: game.ghost = on)
+	_toggle("Mute sound", func(on: bool) -> void: game.audio.muted = on)
 
 	_heading("")
 	_button("Restart the demo", func() -> void:

@@ -14,35 +14,34 @@ const DATA := {
 		"title": "The Warren",
 		"ground": "res://assets/maps/warren_ground.png",
 		"walk": "res://assets/maps/warren_walk.png",
-		"covers": "res://assets/maps/warren_covers.png",
 		"light": "res://assets/maps/warren_light.png",
 		"surface": "dirt",
 		"hub": true,
 		"spawns": {
-			"start": Vector2(616, 384),
-			"north": Vector2(600, 74),
-			"travel": Vector2(664, 384),
+			"start": Vector2(880, 476),
+			"north": Vector2(830, 112),
+			"travel": Vector2(905, 476),
 		},
 		"exits": [
-			{"rect": Rect2(572, 0, 56, 24), "to": "road", "spawn": "east"},
+			{"rect": Rect2(800, 36, 60, 36), "to": "road", "spawn": "east"},
 		],
 		"on_enter": [["!met_mags", "mags_first"]],
 		"npcs": [
-			{"id": "mags", "who": "mags", "pos": Vector2(600, 326), "face": "down", "talk": [
+			{"id": "mags", "who": "mags", "pos": Vector2(858, 412), "face": "down", "talk": [
 				["read_notice & !day1_done", "mags_end"],
 				["day1_done", "mags_rest"],
 				["job_notice & !read_notice", "mags_job_again"],
 				["met:5 & !job_notice", "mags_job"],
 				["", "mags_meet_others"],
 			]},
-			{"id": "hob", "who": "hob", "pos": Vector2(196, 128), "talk": [["!met_hob", "hob_meet"], ["", "hob_idle"]]},
-			{"id": "nell", "who": "nell", "pos": Vector2(530, 552), "face": "left", "talk": [["!met_nell", "nell_meet"], ["day1_done", "nell_tomorrow"], ["", "nell_idle"]]},
-			{"id": "sim", "who": "sim", "pos": Vector2(250, 648), "face": "left", "talk": [["!met_sim", "sim_meet"], ["", "sim_idle"]]},
-			{"id": "brack", "who": "brack", "pos": Vector2(556, 100), "talk": [["!met_brack", "brack_meet"], ["job_notice & !has:notice & !read_notice", "brack_road"], ["", "brack_idle"]]},
-			{"id": "wren", "who": "wren", "pos": Vector2(184, 470), "face": "down", "talk": [
+			{"id": "hob", "who": "hob", "pos": Vector2(372, 232), "face": "down", "talk": [["!met_hob", "hob_meet"], ["", "hob_idle"]]},
+			{"id": "nell", "who": "nell", "pos": Vector2(600, 846), "face": "right", "talk": [["!met_nell", "nell_meet"], ["day1_done", "nell_tomorrow"], ["", "nell_idle"]]},
+			{"id": "sim", "who": "sim", "pos": Vector2(275, 918), "face": "right", "talk": [["!met_sim", "sim_meet"], ["", "sim_idle"]]},
+			{"id": "brack", "who": "brack", "pos": Vector2(800, 132), "face": "right", "talk": [["!met_brack", "brack_meet"], ["job_notice & !has:notice & !read_notice", "brack_road"], ["", "brack_idle"]]},
+			{"id": "wren", "who": "wren", "pos": Vector2(325, 676), "face": "down", "talk": [
 				["has:notice", "wren_reads"], ["!met_wren", "wren_meet"], ["", "wren_idle"]]},
 		],
-		"folk": 12,
+		"folk": 16,
 		"folk_kinds": ["folk_a", "folk_b", "folk_c", "rags_down"],
 	},
 	"road": {

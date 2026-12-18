@@ -168,9 +168,9 @@ def export_road():
 
 # ---------------- warren ----------------
 def export_warren():
-    import warren
-    ground, covers, lightmap, walk = warren.build()
-    ground.save(f'{OUT}/warren_ground.png'); covers.save(f'{OUT}/warren_covers.png'); lightmap.save(f'{OUT}/warren_light.png')
+    import warren_sketch
+    ground, lightmap, walk = warren_sketch.build()
+    ground.save(f'{OUT}/warren_ground.png'); lightmap.save(f'{OUT}/warren_light.png')
     walk.save(f'{OUT}/warren_walk.png')
     print('warren', ground.size)
 

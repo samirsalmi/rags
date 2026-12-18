@@ -29,32 +29,27 @@ level-design writers build towns. The art itself stays our own.
 
 ## How the Warren uses them
 
-The Warren follows Mr.Salmi's sketch of a walled night town on a hill above a
-river, drawn in the game's own pixel style. It is laid out as if the people who
-live there built it, one quarter for each mentor:
+The Warren is Mr.Salmi's own painted sketch of a walled night town on a hill
+above a river (`art/source/warren_sketch.png`), used at full size (1536x1024).
+Its doors are about the height of Bram, so the cast stands in it at 1x.
+`art/warren_sketch.py` lights each mentor's quarter in its own colour, puts a
+banner where you walk into it, and holds the hand-traced walk mask. The town is
+laid out as if the people who live there built it, one quarter for each mentor:
 
-| Who | Where | Why there |
+| Who | Where | Colour and banner |
 |---|---|---|
-| Old Mags | The market round the fire in the middle | Every road meets there and she can see the gate; she runs the Warren |
-| Brack | Inside the north gate, by the brazier under the gate towers | He holds the escape gate and knows palisades |
-| Hob | The scrap yard in the north-west, under the big pipes and his workshop chimney | He builds anything from junk |
-| Wren | The stone ink house with the dome and green lamps, in the west | A scribe and forger needs a quiet room of her own |
-| Sim | The landing in the south-west where the sewer spills into the river | He knows every drain; rats and cages round him |
-| Quiet Nell | The one unlit back alley, south of the market | A pickpocket who never gets caught lives in the dark |
+| Old Mags | By the fire in the middle of the market, where every road meets | Warm firelight; purple banner with a gold key |
+| Brack | Inside the north gate, between the gate towers | Red torchlight; red banner with crossed swords |
+| Hob | The scrap yard in the north-west, under the big pipes and his chimney | Orange forge glow; orange banner with a gear |
+| Wren | The green-lit workshop beside the domed house in the west | Green lamplight; green banner with a quill |
+| Sim | The landing in the south-west where the sewer spills into the river | Cold blue light; blue banner with a rat |
+| Quiet Nell | The dark nook under the stairs at the west end of the lower deck | Left darker than anywhere else, and no banner |
 
-The docks along the river in the south-east, with piers, boats and a crane,
-are for the townsfolk (and later Mags's getaways).
-
-- **Centre:** Mags's fire and market stalls, where every main road meets.
-- **Road hierarchy:** main roads are light, lamp-lit cobble; side lanes are
-  darker cobble with fewer lamps; Nell's alley is grey cobble with no lamps.
-  Roads loop, so there is always a second way round.
-- **Terraces:** the town steps down from the north wall to the river in two
-  stone retaining walls. Roads cross them on stairs.
-- **Readable ground:** cobble is exactly where you can walk, plus Hob's gravel
-  yard and the plank piers. Houses face the roads and never roof over them;
-  only washing lines hang over a few lanes, and they fade round Bram.
-- **Edges:** the stake wall and gate towers in the north, forest round the
-  sides, the cliff and the river in the east and south.
-- **Light:** night, with warm pools round the fire, the lamps and lit windows,
-  and a green glow round the ink house. The alley stays dark.
+- **Roads:** the gate square leads west to Hob's yard and east to the stairs up
+  to the watchtower yard. Both sides come down to the market, so there is
+  always a second way round. From the market, roads run south-west to Wren and
+  down the stairs to Sim, and south to the lower deck and the docks.
+- **Docks:** the boardwalk along the river, the diagonal boardwalk, the east
+  piers and the crane are for the townsfolk.
+- **Walking:** cobble, yards, stairs and planks are walkable; stalls, the fire,
+  Wren's table and the big pipe in Hob's yard are not.

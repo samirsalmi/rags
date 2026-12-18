@@ -1,0 +1,15 @@
+{
+ "cell": [
+  38,
+  28
+ ],
+ "rows": {
+  "dog_brown": 0,
+  "dog_grey": 4,
+  "cat_tabby": 8,
+  "pig": 12,
+  "rat_brown": 16,
+  "rat_grey": 20,
+  "crow": 24
+ }
+}

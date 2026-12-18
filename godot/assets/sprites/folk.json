@@ -1,0 +1,34 @@
+{
+ "cell": [
+  40,
+  52
+ ],
+ "rows": [
+  "folk_a0",
+  "folk_a1",
+  "folk_a2",
+  "folk_a3",
+  "folk_a4",
+  "folk_b0",
+  "folk_b1",
+  "folk_b2",
+  "folk_b3",
+  "folk_b4",
+  "folk_c0",
+  "folk_c1",
+  "folk_c2",
+  "folk_c3",
+  "folk_c4",
+  "folk_d0",
+  "folk_d1",
+  "folk_d2",
+  "folk_d3",
+  "folk_d4"
+ ],
+ "views": [
+  "front",
+  "front34",
+  "side",
+  "back"
+ ]
+}

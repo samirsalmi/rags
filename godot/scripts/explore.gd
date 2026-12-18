@@ -16,6 +16,7 @@ var def := {}
 var map_size := Vector2.ZERO
 var player: Walker
 var npcs: Array[Walker] = []
+var critters: Array[Critter] = []
 var audio: Audio
 var hud: ExploreHud
 var dlg: DialogueBox
@@ -118,6 +119,23 @@ func load_map(id: String, spawn: String, at := Vector2(-1, -1)) -> void:
 		w.position = snap(nd["pos"])
 		_people.add_child(w)
 		npcs.append(w)
+	for c in critters:
+		c.queue_free()
+	critters.clear()
+	for fs in def.get("folk_spots", []):
+		var fw := Walker.new()
+		fw.folk = fs[0]
+		fw.position = snap(fs[1])
+		fw.facing = ["down", "left", "right", "up"][randi() % 4]
+		fw.setup_wander(self, fw.position)
+		_people.add_child(fw)
+		npcs.append(fw)
+	for an in def.get("animals", []):
+		var cr := Critter.new()
+		cr.kind = an[0]
+		_people.add_child(cr)
+		cr.setup(self, snap(an[1]))
+		critters.append(cr)
 	var kinds: Array = def.get("folk_kinds", ["folk_a"])
 	for i in int(def.get("folk", 0)):
 		var w := Walker.new()
@@ -257,7 +275,7 @@ func _move_player(input: Vector2, delta: float) -> void:
 
 
 func _tint_people() -> void:
-	for w in [player] + npcs:
+	for w in [player] + npcs + critters:
 		if _light == null:
 			w.tint = Color.WHITE
 			continue

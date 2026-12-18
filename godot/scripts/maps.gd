@@ -43,8 +43,20 @@ const DATA := {
 			{"id": "wren", "who": "wren", "pos": Vector2(279, 561), "face": "down", "talk": [
 				["has:notice", "wren_reads"], ["!met_wren", "wren_meet"], ["", "wren_idle"]]},
 		],
-		"folk": 16,
-		"folk_kinds": ["people:old_man", "people:woman", "people:boy", "people:merchant"],
+		"folk": 0,
+		## A few people in each quarter, each a different villager, not a crowd.
+		"folk_spots": [
+			["folk_a0", Vector2(690, 160)], ["folk_b2", Vector2(868, 168)], ["folk_d1", Vector2(250, 300)],
+			["folk_c3", Vector2(430, 566)], ["folk_a1", Vector2(800, 424)], ["folk_b0", Vector2(660, 486)],
+			["folk_c1", Vector2(860, 560)], ["folk_d4", Vector2(1150, 440)], ["folk_a4", Vector2(1210, 484)],
+			["folk_b3", Vector2(400, 716)], ["folk_c4", Vector2(1050, 790)], ["folk_d2", Vector2(1200, 812)],
+			["folk_a3", Vector2(620, 892)],
+		],
+		"animals": [
+			["dog_brown", Vector2(830, 500)], ["dog_grey", Vector2(1000, 830)], ["cat_tabby", Vector2(350, 724)],
+			["pig", Vector2(640, 884)], ["crow", Vector2(700, 424)], ["crow", Vector2(790, 170)], ["crow", Vector2(1100, 900)],
+			["rat_brown", Vector2(250, 866)], ["rat_grey", Vector2(520, 904)], ["rat_brown", Vector2(200, 744)],
+		],
 	},
 	"road": {
 		"title": "The long road",

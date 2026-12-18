@@ -13,6 +13,7 @@ const WALK_FRAMES := [1, 0, 3, 0]
 
 var variant := "folk_a"      ## a row of chars.png
 var cast_index := -1         ## a column of cast.png, overrides variant
+var folk := ""               ## a row of folk.png (the newer villagers)
 var people := ""             ## a row of warren_people.png (the painted style), overrides both
 var facing := "down"
 var moving := false
@@ -33,6 +34,8 @@ var _map: Node = null
 static var _chars: Texture2D
 static var _cast: Texture2D
 static var _people: Texture2D
+static var _folk: Texture2D
+static var folk_meta := {}
 static var people_meta := {}
 
 
@@ -42,6 +45,9 @@ func _ready() -> void:
 		_cast = load("res://assets/sprites/cast.png")
 		_people = load("res://assets/sprites/warren_people.png")
 		people_meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/warren_people.json"))
+	if _folk == null:
+		_folk = load("res://assets/sprites/folk.png")
+		folk_meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/folk.json"))
 	_wait = randf_range(0.5, 3.0)
 
 
@@ -104,6 +110,21 @@ static func people_frame(who: String, dir: String, n: int) -> Rect2:
 
 
 func _draw() -> void:
+	if folk != "":
+		var cell: Array = folk_meta["cell"]
+		var row: int = folk_meta["rows"].find(folk)
+		var view := 0
+		match facing:
+			"up": view = 3
+			"left", "right": view = 2
+			_: view = 1 if (moving and int(anim) % 2 == 1) else 0
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.45))
+		draw_circle(Vector2.ZERO, 6.0, Color(0.05, 0.03, 0.02, 0.45))
+		var bob := -1.0 if (moving and int(anim) % 2 == 0) else 0.0
+		draw_set_transform(Vector2(0, bob), 0.0, Vector2(-1.0 if facing == "right" else 1.0, 1.0))
+		draw_texture_rect_region(_folk, Rect2(-cell[0] / 2.0, -cell[1] + 2.0, cell[0], cell[1]), Rect2(view * cell[0], row * cell[1], cell[0], cell[1]), tint)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	if people != "":
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.45))
 		draw_circle(Vector2.ZERO, 6.0, Color(0.05, 0.03, 0.02, 0.45))

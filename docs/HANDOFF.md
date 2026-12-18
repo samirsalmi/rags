@@ -18,6 +18,7 @@ Camera: top-down 3/4, NOT isometric. Bram is 46 px tall for scale.
 ## Assets in the repo
 - art/source/kit/: ground, fences, shacks, props, gate_walls, watchtower, big_houses, wren_dome_workshop, hob_sewer_pipes, water_docks, clutter, rocks_trees, ground2_metal_sewer, ground3_more, town_houses_a, town_houses_b, overview_reference.
 - art/source/folk/: 20 villagers, 4 views each (standing).
+- art/source/animals/: crow (hop, fly, peck), dog_brown, dog_grey, cat_tabby, pig. Dogs/cat/pig: rows = walk left, walk front, walk back, then sit/sleep/scratch/sniff.
 - art/source/walk/: Bram walk cycles (hooded: bram_hood_walk_v2.png, hood down: bram_walk.png). 3 rows (front, back, side facing left) x 4 frames.
 - art/source/warren_cast_named.png: Bram plus six mentors (Mags, Hob, Nell, Sim, Brack, Wren).
 - art/kit_test.py: working example of cutting the sheets and lighting a scene (output art/kit_test*.png).

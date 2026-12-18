@@ -29,27 +29,32 @@ level-design writers build towns. The art itself stays our own.
 
 ## How the Warren uses them
 
-The Warren is Mr.Salmi's own painted sketch of a walled night town on a hill
-above a river (`art/source/warren_sketch.png`), used at full size (1536x1024).
-Its doors are about the height of Bram, so the cast stands in it at 1x.
-`art/warren_sketch.py` lights each mentor's quarter in its own colour, puts a
-banner where you walk into it, and holds the hand-traced walk mask. The town is
-laid out as if the people who live there built it, one quarter for each mentor:
+The Warren is Mr.Salmi's high-resolution painted map (`art/source/warren_map_hd.png`,
+1536x1024), used as it is. Bram is 46 px tall on it, the size of Mr.Salmi's
+reference (`art/source/warren_map_walkable.png`); the camera zooms in 2x so the
+street around him fills the screen.
 
-| Who | Where | Colour and banner |
-|---|---|---|
-| Old Mags | By the fire in the middle of the market, where every road meets | Warm firelight; purple banner with a gold key |
-| Brack | Inside the north gate, between the gate towers | Red torchlight; red banner with crossed swords |
-| Hob | The scrap yard in the north-west, under the big pipes and his chimney | Orange forge glow; orange banner with a gear |
-| Wren | The green-lit workshop beside the domed house in the west | Green lamplight; green banner with a quill |
-| Sim | The landing in the south-west where the sewer spills into the river | Cold blue light; blue banner with a rat |
-| Quiet Nell | The dark nook under the stairs at the west end of the lower deck | Left darker than anywhere else, and no banner |
+**Walking** (`art/warren_walk.py`, preview in `art/warren_walk_preview.png`) is
+traced by hand on that map, following Mr.Salmi's highlighted version. The
+Warren has three levels, and the only ways between them are stairs:
 
-- **Roads:** the gate square leads west to Hob's yard and east to the stairs up
-  to the watchtower yard. Both sides come down to the market, so there is
-  always a second way round. From the market, roads run south-west to Wren and
-  down the stairs to Sim, and south to the lower deck and the docks.
-- **Docks:** the boardwalk along the river, the diagonal boardwalk, the east
-  piers and the crane are for the townsfolk.
-- **Walking:** cobble, yards, stairs and planks are walkable; stalls, the fire,
-  Wren's table and the big pipe in Hob's yard are not.
+| Level | What is on it |
+|---|---|
+| High | The north gate and its stairs, the gate square, the north road east, the road west past Hob's yard to the sewer pipe; the watchtower yard a step higher |
+| Market | The fire and the stalls, Wren's street, the road behind the east stalls, the east road and bridge, the front of the east houses |
+| Low | The south road above the sewer; below it the docks square, boardwalks and piers, and the sewer bank |
+
+Nine flights of stairs join them. Each level is smoothed into one continuous
+shape (no notches or squeezes narrower than 14 px), stairs reach onto the
+ground at both ends, and the script checks that no two levels touch except
+through stairs. In the game, Bram slides along edges he walks into at an angle
+instead of stopping.
+
+| Who | Where |
+|---|---|
+| Old Mags | Beside the fire in the market |
+| Brack | At the foot of the gate stairs |
+| Hob | His yard by the workshop in the north-west |
+| Wren | In front of her green-lit workshop on Wren's street |
+| Sim | The sewer bank at the bottom left |
+| Quiet Nell | The dark west end of the south road |

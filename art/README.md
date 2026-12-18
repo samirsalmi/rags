@@ -14,7 +14,10 @@ exception: it is Mr.Salmi's own painted sketch, kept in `source/`.
 | `warren_sketch.py` | The Warren as the game uses it: Mr.Salmi's painted sketch (`source/warren_sketch.png`) with each mentor's quarter lit in its own colour and bannered, plus its walk mask (see `docs/map-layout.md`) |
 | `town1400.py` | The home town as a 1400s–1500s kingdom market town |
 | `town1800.py` | Street layout shared by the town (the 1800s look itself was dropped) |
-| `cut_people.py` | Cuts the generated Warren cast (`source/warren_cast_generated.png`) into `godot/assets/sprites/warren_people.png`, scaled so Bram is 32 px tall like the map's doors |
+| `cut_people.py` | Cuts Mr.Salmi's named cast sheet (`source/warren_cast_named.png`) into `godot/assets/sprites/warren_people.png`, scaled so Bram is 46 px tall (his size in `source/warren_map_walkable.png`); back views come from `source/warren_cast_generated.png` via `cut_generated.py` |
+| `cast_sheet.py` | `warren_cast_ingame.png`: the cast as the game uses it, labelled by name and facing |
+| `warren_walk.py` | The Warren's walkable ground, traced by hand on `source/warren_map_hd.png` in three levels joined only by stairs; writes `warren_walk.png` and `warren_walk_preview.png` |
+| `warren_light.py` | The Warren's light map, worked out from the painting |
 | `export_godot.py` | Writes the maps into `godot/assets/maps/` and the cast into `godot/assets/sprites/cast.png` |
 
 To regenerate everything the game uses:

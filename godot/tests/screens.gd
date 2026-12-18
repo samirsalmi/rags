@@ -34,10 +34,10 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await _wait(0.6)
 	await _shot("03_fire")
-	ex.player.position = ex.snap(Vector2(420, 250))
+	ex.player.position = ex.snap(Vector2(380, 270))
 	await _wait(0.8)
 	await _shot("04_hob_yard")
-	ex.player.position = ex.snap(Vector2(830, 120))
+	ex.player.position = ex.snap(Vector2(836, 200))
 	await _wait(0.8)
 	await _shot("05_warren_way_in")
 	ex.load_map("road", "west")

@@ -227,10 +227,22 @@ func _move_player(input: Vector2, delta: float) -> void:
 		return
 	var v := input.limit_length(1.0) * SPEED * delta
 	var p := player.position
-	if can_stand(p + Vector2(v.x, 0)):
-		p.x += v.x
-	if can_stand(p + Vector2(0, v.y)):
-		p.y += v.y
+	if can_stand(p + v):
+		p += v
+	else:
+		# Walking into an edge at an angle: slide along it instead of stopping dead.
+		var slid := false
+		for ang in [0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4]:
+			var w := v.rotated(ang) * cos(absf(ang) * 0.5)
+			if can_stand(p + w):
+				p += w
+				slid = true
+				break
+		if not slid:
+			if can_stand(p + Vector2(v.x, 0)):
+				p.x += v.x
+			elif can_stand(p + Vector2(0, v.y)):
+				p.y += v.y
 	var moved := p != player.position
 	player.position = p
 	player.facing = Walker.dir_from(input)

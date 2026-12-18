@@ -20,31 +20,31 @@ const DATA := {
 		"zoom": 2.0,
 		"hub": true,
 		"spawns": {
-			"start": Vector2(880, 476),
-			"north": Vector2(830, 112),
-			"travel": Vector2(905, 476),
+			"start": Vector2(860, 482),
+			"north": Vector2(836, 190),
+			"travel": Vector2(940, 488),
 		},
 		"exits": [
-			{"rect": Rect2(800, 36, 60, 36), "to": "road", "spawn": "east"},
+			{"rect": Rect2(798, 96, 74, 16), "to": "road", "spawn": "east"},
 		],
 		"on_enter": [["!met_mags", "mags_first"]],
 		"npcs": [
-			{"id": "mags", "who": "mags", "pos": Vector2(858, 412), "face": "down", "talk": [
+			{"id": "mags", "who": "mags", "pos": Vector2(908, 480), "face": "left", "talk": [
 				["read_notice & !day1_done", "mags_end"],
 				["day1_done", "mags_rest"],
 				["job_notice & !read_notice", "mags_job_again"],
 				["met:5 & !job_notice", "mags_job"],
 				["", "mags_meet_others"],
 			]},
-			{"id": "hob", "who": "hob", "pos": Vector2(372, 232), "face": "down", "talk": [["!met_hob", "hob_meet"], ["", "hob_idle"]]},
-			{"id": "nell", "who": "nell", "pos": Vector2(600, 846), "face": "right", "talk": [["!met_nell", "nell_meet"], ["day1_done", "nell_tomorrow"], ["", "nell_idle"]]},
-			{"id": "sim", "who": "sim", "pos": Vector2(275, 918), "face": "right", "talk": [["!met_sim", "sim_meet"], ["", "sim_idle"]]},
-			{"id": "brack", "who": "brack", "pos": Vector2(800, 132), "face": "right", "talk": [["!met_brack", "brack_meet"], ["job_notice & !has:notice & !read_notice", "brack_road"], ["", "brack_idle"]]},
-			{"id": "wren", "who": "wren", "pos": Vector2(325, 676), "face": "down", "talk": [
+			{"id": "hob", "who": "hob", "pos": Vector2(345, 252), "face": "down", "talk": [["!met_hob", "hob_meet"], ["", "hob_idle"]]},
+			{"id": "nell", "who": "nell", "pos": Vector2(140, 768), "face": "right", "talk": [["!met_nell", "nell_meet"], ["day1_done", "nell_tomorrow"], ["", "nell_idle"]]},
+			{"id": "sim", "who": "sim", "pos": Vector2(236, 916), "face": "right", "talk": [["!met_sim", "sim_meet"], ["", "sim_idle"]]},
+			{"id": "brack", "who": "brack", "pos": Vector2(862, 196), "face": "left", "talk": [["!met_brack", "brack_meet"], ["job_notice & !has:notice & !read_notice", "brack_road"], ["", "brack_idle"]]},
+			{"id": "wren", "who": "wren", "pos": Vector2(292, 646), "face": "down", "talk": [
 				["has:notice", "wren_reads"], ["!met_wren", "wren_meet"], ["", "wren_idle"]]},
 		],
 		"folk": 16,
-		"folk_kinds": ["people:old_man", "people:laundress", "people:boy", "people:seller"],
+		"folk_kinds": ["people:old_man", "people:woman", "people:boy", "people:merchant"],
 	},
 	"road": {
 		"title": "The long road",

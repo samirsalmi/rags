@@ -168,11 +168,13 @@ def export_road():
 
 # ---------------- warren ----------------
 def export_warren():
-    import warren_sketch
-    ground, lightmap, walk = warren_sketch.build()
-    ground.save(f'{OUT}/warren_ground.png'); lightmap.save(f'{OUT}/warren_light.png')
-    walk.save(f'{OUT}/warren_walk.png')
-    print('warren', ground.size)
+    """Mr.Salmi's high-resolution Warren map, with the hand-traced walk areas and a light map from the painting."""
+    import shutil, runpy
+    shutil.copy(os.path.join(HERE, 'source', 'warren_map_hd.png'), f'{OUT}/warren_ground.png')
+    runpy.run_path(os.path.join(HERE, 'warren_walk.py'), run_name='__main__')
+    runpy.run_path(os.path.join(HERE, 'warren_light.py'), run_name='__main__')
+    runpy.run_path(os.path.join(HERE, 'cut_people.py'), run_name='__main__')
+    print('warren done')
 
 
 # ---------------- cast sprites ----------------

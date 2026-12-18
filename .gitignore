@@ -23,3 +23,4 @@ desktop.ini
 # sidecars Godot generates for them.
 _*.png
 _*.png.import
+__pycache__/

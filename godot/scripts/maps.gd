@@ -16,6 +16,8 @@ const DATA := {
 		"walk": "res://assets/maps/warren_walk.png",
 		"light": "res://assets/maps/warren_light.png",
 		"surface": "dirt",
+		## Camera zoom: the street around Bram fills the screen. The Map button shows the rest.
+		"zoom": 2.0,
 		"hub": true,
 		"spawns": {
 			"start": Vector2(880, 476),
@@ -42,7 +44,7 @@ const DATA := {
 				["has:notice", "wren_reads"], ["!met_wren", "wren_meet"], ["", "wren_idle"]]},
 		],
 		"folk": 16,
-		"folk_kinds": ["folk_a", "folk_b", "folk_c", "rags_down"],
+		"folk_kinds": ["people:old_man", "people:laundress", "people:boy", "people:seller"],
 	},
 	"road": {
 		"title": "The long road",

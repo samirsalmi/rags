@@ -13,6 +13,7 @@ const WALK_FRAMES := [1, 0, 3, 0]
 
 var variant := "folk_a"      ## a row of chars.png
 var cast_index := -1         ## a column of cast.png, overrides variant
+var people := ""             ## a row of warren_people.png (the painted style), overrides both
 var facing := "down"
 var moving := false
 var anim := 0.0
@@ -31,12 +32,16 @@ var _map: Node = null
 
 static var _chars: Texture2D
 static var _cast: Texture2D
+static var _people: Texture2D
+static var people_meta := {}
 
 
 func _ready() -> void:
 	if _chars == null:
 		_chars = load("res://assets/sprites/chars.png")
 		_cast = load("res://assets/sprites/cast.png")
+		_people = load("res://assets/sprites/warren_people.png")
+		people_meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/warren_people.json"))
 	_wait = randf_range(0.5, 3.0)
 
 
@@ -88,7 +93,29 @@ func face_towards(p: Vector2) -> void:
 	facing = dir_from(p - position)
 
 
+## Where a frame of the painted-style sheet is, for this person facing `dir`.
+static func people_frame(who: String, dir: String, n: int) -> Rect2:
+	var cell: Array = people_meta["cell"]
+	var row: int = people_meta["rows"].find(who)
+	var key := "side" if dir in ["left", "right"] else dir
+	var fr: Array = people_meta["frames"][who][key]
+	var col: int = int(fr[0]) + (n % maxi(1, int(fr[1])))
+	return Rect2(col * cell[0], row * cell[1], cell[0], cell[1])
+
+
 func _draw() -> void:
+	if people != "":
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.45))
+		draw_circle(Vector2.ZERO, 6.0, Color(0.05, 0.03, 0.02, 0.45))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var n: int = int(anim) if moving else 0
+		var r := people_frame(people, facing, n)
+		var dst := Rect2(-r.size.x / 2.0, -r.size.y + 2.0, r.size.x, r.size.y)
+		if facing == "left":
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1, 1))
+		draw_texture_rect_region(_people, dst, r, tint)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	draw_rect(Rect2(-5, -1, 10, 2), Color(0.094, 0.078, 0.145, 0.35))
 	var tex: Texture2D
 	var src: Rect2

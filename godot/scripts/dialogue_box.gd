@@ -187,6 +187,13 @@ func _end() -> void:
 
 static func portrait_for(sp: Dictionary) -> Texture2D:
 	var at := AtlasTexture.new()
+	if sp.has("people"):
+		if Walker.people_meta.is_empty():
+			Walker.people_meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/warren_people.json"))
+		at.atlas = load("res://assets/sprites/warren_people.png")
+		var r := Walker.people_frame(sp["people"], "down", 0)
+		at.region = Rect2(r.position.x + 4, r.position.y, r.size.x - 8, r.size.y - 14)   # head and shoulders
+		return at
 	if sp.has("cast"):
 		at.atlas = load("res://assets/sprites/cast.png")
 		at.region = Rect2(int(sp["cast"]) * 16, 0, 16, 24)

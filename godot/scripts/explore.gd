@@ -57,6 +57,7 @@ func _ready() -> void:
 
 	player = Walker.new()
 	player.variant = "rags_up"
+	player.people = "bram_hood"
 	player.facing = "down"
 	_people.add_child(player)
 
@@ -106,7 +107,9 @@ func load_map(id: String, spawn: String, at := Vector2(-1, -1)) -> void:
 		w.speaker = nd.get("who", "")
 		w.facing = nd.get("face", "down")
 		var sp: Dictionary = DialogueData.speakers.get(w.speaker, {})
-		if sp.has("cast"):
+		if sp.has("people"):
+			w.people = sp["people"]
+		elif sp.has("cast"):
 			w.cast_index = int(sp["cast"])
 		elif sp.has("chars"):
 			w.variant = sp["chars"]
@@ -118,7 +121,11 @@ func load_map(id: String, spawn: String, at := Vector2(-1, -1)) -> void:
 	var kinds: Array = def.get("folk_kinds", ["folk_a"])
 	for i in int(def.get("folk", 0)):
 		var w := Walker.new()
-		w.variant = kinds[i % kinds.size()]
+		var kind: String = kinds[i % kinds.size()]
+		if kind.begins_with("people:"):
+			w.people = kind.substr(7)
+		else:
+			w.variant = kind
 		w.position = _random_walkable()
 		w.setup_wander(self, w.position)
 		_people.add_child(w)
@@ -126,6 +133,8 @@ func load_map(id: String, spawn: String, at := Vector2(-1, -1)) -> void:
 
 	var start: Vector2 = at if at.x >= 0 else def["spawns"].get(spawn, def["spawns"].values()[0])
 	player.position = snap(start)
+	var z: float = def.get("zoom", 1.0)
+	_camera.zoom = Vector2(z, z)
 	_camera.limit_left = 0
 	_camera.limit_top = 0
 	_camera.limit_right = int(map_size.x)

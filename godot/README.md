@@ -205,7 +205,7 @@ The first slice of Act 1 is playable end to end:
 | `scripts/story.gd` | Autoload `Story`: flags, items, Warren trust and its ranks, goal text, home town, save/load (`user://save.json`) |
 | `scripts/maps.gd` | Every explorable map: art, walk mask, exits, spawns, people and who says what when |
 | `scripts/explore.gd` | Walking around a map: movement against the walk mask, exits, talking, fast travel |
-| `scripts/walker.gd` | A person on a map, drawn from `chars.png` or `cast.png` |
+| `scripts/walker.gd` | A person on a map, drawn from `warren_people.png` (the painted style; frames listed in `warren_people.json`), or the older `chars.png` / `cast.png` |
 | `scripts/dialogue_box.gd` | The dialogue box: portraits, typed text, choices |
 | `scripts/dialogue_data.gd` | Loads `dialogue/*.json` |
 | `scripts/explore_hud.gd` | Joystick, action button, goal, Map (fast travel) and Menu |

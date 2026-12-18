@@ -1,72 +1,101 @@
-"""The Warren, laid out to be read at a glance on a phone.
+"""The Warren, built from Mr.Salmi's sketch: a walled night town on a hill above a river.
 
-The layout follows a few rules borrowed from how other top-down games build
-their towns (see docs/map-layout.md):
+The town is laid out as if the people who live in it built it, one quarter per mentor:
 
-- one centre: Mags's fire in the square, where the main road from the gate ends;
-- a clear road hierarchy: the main road and the market lane are light and wide,
-  side lanes are narrower and a shade darker, and every lane joins another, so
-  there are loops and no dead ends;
-- a district for each mentor, each with one landmark you can see from the lane:
-  Brack's gate and watchtower (north), Wren's market stalls (west), Nell's
-  washing yard (north-east), Hob's scrap heap (east), Sim's ditch and drain
-  (south);
-- shacks stand in rows facing the lanes, with quiet back yards behind them, and
-  each quarter has its own roof colour;
-- the ground you can walk on is always the light ground, and it is never hidden
-  under roofs; only washing lines hang over two lanes, and they fade around Bram;
-- lamps light the main routes only, so at a glance the lit path is the way.
+- the gate and its towers in the north wall, where Brack keeps watch (he holds the escape gate);
+- Mags's market round the fire in the middle, where every road meets and she can see the gate;
+- Hob's scrap yard in the north-west, under the big pipes and his smoking workshop chimney;
+- Wren's ink house, the stone hall with the dome and the green lamps, in the west;
+- Sim's landing in the south-west, where the town sewer spills into the river;
+- Nell's back alley, the one unlit lane, wound between the houses south of the market;
+- the docks along the river in the south-east, with boats, a crane and the east pier.
 
-build() returns the lit ground, the covers (washing lines), the light map and
-the walk mask, all the size of the map.
+The readability rules from docs/map-layout.md still hold: every road is warm, lamp-lit cobble
+and never hidden under a roof; side lanes are darker cobble; terraces step the town down to the
+river and roads cross them on stairs; houses face the roads and only washing hangs over a lane.
+
+build() returns the lit ground, the covers (washing lines), the light map and the walk mask.
 """
 import random, sys, math
 import os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 from PIL import Image, ImageFilter
+from scipy import ndimage
 from art import C, BARREL, CRATE
 from houses import Canvas
-from env import circle, campfire, cook_pot, junk_pile, wagon, patched_tent, bedroll
+from env import circle, campfire, cook_pot, junk_pile, wagon
 import world
-from world import tree_sprite, fence, bench, well, laundry_line, RAINBARREL, stall_rickety, fish_rack, rug, puddle, \
-    CHICKEN, CAT, GOAT, SACK, POT, WOOD, BASKET, PLANT, lean_to
+from world import tree_sprite, fence, bench, well, laundry_line, RAINBARREL, fish_rack, rug, puddle, \
+    CHICKEN, CAT, SACK, POT, WOOD, BASKET, PLANT
 
-W, H = 56 * 16, 40 * 16
+W, H = 72 * 16, 48 * 16
 
 # ---------------- layout (pixels) ----------------
-# Lanes: polyline, width, kind ('main' is the light, wide road; 'side' the rest).
-MAIN_X = 448
+GATE_X = 600
+PALISADE_Y = 34                    # top of the north stake wall; its feet are at PALISADE_Y + 30
+GATE = (GATE_X - 26, GATE_X + 26)
+PLAZA = (640, 352, 116, 72)        # Mags's market: centre x, y, radius x, y
+FIRE = (640, 352)
+YARD = (205, 190, 150, 92)         # Hob's scrap yard: centre x, y, radius x, y
+FORECOURT = (168, 482, 66, 34)     # in front of Wren's ink house
+LANDING = (262, 650, 58, 24)       # Sim's landing by the sewer mouth
+TOWER_YARD = (1052, 140, 46, 26)   # under Brack's watchtower in the north-east corner
+
+
+def river_y(x):                    # the river's north bank along the south edge
+    return 692 + 5 * math.sin(x / 63.0) + 3 * math.sin(x / 23.0)
+
+
+def river_x(y):                    # the river's west bank along the east edge, below the cliff
+    return 1108 + 6 * math.sin(y / 47.0)
+
+
+RIVER_EAST_TOP = 236
+
+# Roads: polyline, width, kind. 'main' roads are light cobble with lamps, 'side' lanes darker
+# cobble, 'alley' is Nell's unlit lane, 'board' is plank walkway over the water.
 LANES = [
-    ([(MAIN_X, -10), (MAIN_X, 60), (MAIN_X - 4, 160), (MAIN_X + 2, 250), (MAIN_X, 330), (MAIN_X + 4, 420), (MAIN_X - 2, 500), (MAIN_X, 556)], 44, 'main'),  # gate to the ditch
-    ([(40, 334), (130, 326), (220, 332), (348, 328), (548, 330), (640, 336), (730, 326), (884, 332)], 40, 'main'),     # market lane, west to Hob's yard
-    ([(56, 112), (180, 106), (300, 114), (MAIN_X, 110), (600, 104), (720, 112), (840, 108)], 28, 'side'),            # wall lane, inside the palisade
-    ([(56, 226), (150, 216), (268, 224), (MAIN_X, 216), (540, 224), (634, 214), (740, 224), (840, 218)], 32, 'side'),  # north lane (Nell's washing east)
-    ([(56, 436), (160, 444), (266, 436), (MAIN_X, 444), (550, 436), (630, 444), (740, 434), (840, 442)], 32, 'side'),  # south lane
-    ([(56, 552), (170, 546), (300, 554), (MAIN_X, 548), (560, 556), (700, 548), (840, 554)], 28, 'side'),            # ditch lane (Sim)
-    ([(56, 112), (60, 220), (50, 330), (58, 440), (56, 552)], 28, 'side'),                                            # west edge lane
-    ([(840, 108), (846, 218), (838, 300)], 28, 'side'),                                                               # east edge lane, north half
-    ([(840, 360), (846, 442), (840, 554)], 28, 'side'),                                                               # east edge lane, south half
-    ([(268, 224), (258, 280), (266, 330), (276, 436)], 22, 'side'),                                                   # west cut-through
-    ([(634, 214), (626, 270), (636, 330), (630, 444)], 22, 'side'),                                                   # east cut-through
+    ([(GATE_X, -12), (GATE_X, 70), (606, 140), (620, 212), (634, 290)], 40, 'main'),                      # gate to the market
+    ([(690, 300), (760, 264), (850, 226), (950, 196), (1030, 170), (1060, 150)], 34, 'main'),            # market to the watchtower
+    ([(GATE_X, 100), (520, 104), (430, 118), (340, 138), (262, 152)], 30, 'side'),                      # wall lane to Hob's yard
+    ([(606, 140), (700, 128), (800, 116), (900, 108), (990, 110), (1052, 136)], 26, 'side'),            # north-east wall lane
+    ([(262, 262), (340, 292), (440, 318), (536, 342)], 34, 'main'),                                      # Hob's yard to the market
+    ([(538, 394), (450, 420), (350, 442), (252, 460), (196, 472)], 34, 'main'),                          # market to Wren's ink house
+    ([(92, 268), (54, 336), (50, 410), (84, 470), (120, 486)], 26, 'side'),                              # west lane, yard to Wren
+    ([(140, 510), (134, 560), (160, 610), (214, 644)], 28, 'side'),                                      # Wren down to Sim's landing
+    ([(640, 422), (636, 480), (648, 540), (668, 600), (690, 640)], 36, 'main'),                          # market down to the river
+    ([(744, 384), (830, 414), (930, 452), (1010, 488), (1084, 516)], 34, 'main'),                        # market to the east pier
+    ([(850, 226), (880, 300), (890, 380), (872, 432)], 28, 'side'),                                      # east loop
+    ([(312, 662), (400, 668), (490, 664), (580, 652), (690, 640), (800, 632), (920, 634), (1040, 622), (1094, 610)], 30, 'side'),  # riverside
+    ([(404, 432), (424, 482), (470, 522), (530, 552), (596, 562), (644, 556)], 22, 'alley'),             # Nell's back alley
 ]
-SQUARE = (MAIN_X, 330, 100, 60)          # Mags's square: centre x, y, radius x, y
-HOB_YARD = (770, 268, 896, 396)           # x0, y0, x1, y1 of the scrap yard, open ground
-PALISADE_Y = 58                          # top of the stake wall; the gate is the main road's gap
-GATE = (MAIN_X - 24, MAIN_X + 24)
-DITCH_Y = 596                            # centre of the drainage ditch along the south edge
-DRAIN_X = 610                            # where the town drain empties into the ditch
+PIERS = [  # plank piers out over the water: x0, y0, x1, y1
+    (752, 640, 780, 728), (892, 644, 920, 732), (1012, 632, 1040, 716), (1076, 500, 1152, 528),
+]
+# Terraces: the town steps down from the north wall to the river. Each line is the top edge of a
+# stone retaining wall; roads cross them on stairs.
+TERRACES = [
+    [(330, 236), (450, 230), (560, 238), (700, 232), (840, 240), (960, 232), (1104, 238)],
+    [(24, 524), (160, 530), (300, 520), (440, 528), (600, 520), (760, 528), (900, 520), (1104, 526)],
+]
+FACE = 12                          # height of a retaining wall's face in pixels
 
-# Roof colours by quarter (Lynch's districts): one colour each so you know where you are.
+# Roof colours by quarter, so each part of town looks its own.
 ROOFS = {
-    'nw': ('wine', 'red', 'peach'),       # Wren's market quarter
-    'ne': ('navy', 'blue', 'cyan'),       # Nell's washing quarter
-    'sw': ('forest', 'leaf', 'green'),    # the goat yards
-    'se': ('brown', 'clay', 'tan'),       # Sim's end, by the ditch
+    'north': ('dusk', 'slate', 'grey'),      # under the wall: slate
+    'west': ('forest', 'deep', 'leaf'),      # Wren's side: mossy green shingle
+    'east': ('purple', 'dusk', 'rose'),      # the north-east row
+    'south': ('brown', 'rust', 'terra'),     # down by the river: rusty tin
+    'alley': ('ink', 'night', 'dusk'),       # Nell's alley: the darkest roofs in town
 }
+AWNINGS = [('wine', 'red'), ('deep', 'leaf'), ('navy', 'blue'), ('tan', 'sand'), ('purple', 'rose')]
 
 
-def quarter(x, y):
-    return ('n' if y < SQUARE[1] else 's') + ('w' if x < MAIN_X else 'e')
+def roof_for(x, y):
+    if y < 236: return ROOFS['north'] if x < 700 else ROOFS['east']
+    if y > 524: return ROOFS['south']
+    if 400 < x < 640 and y > 420: return ROOFS['alley']
+    return ROOFS['west'] if x < 560 else ROOFS['east']
 
 
 def poly_mask(pts, w):
@@ -83,55 +112,8 @@ def poly_mask(pts, w):
     return m
 
 
-def masks():
-    """main: light main roads and the square; side: the narrower lanes; open: everything you can walk on."""
-    yy, xx = np.mgrid[0:H, 0:W]
-    main = np.zeros((H, W), bool); side = np.zeros((H, W), bool)
-    for pts, w, kind in LANES:
-        (main if kind == 'main' else side).__ior__(poly_mask(pts, w))
-    cx, cy, rx, ry = SQUARE
-    main |= ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1
-    x0, y0, x1, y1 = HOB_YARD
-    yard = (xx >= x0) & (xx < x1) & (yy >= y0) & (yy < y1)
-    yard &= ((xx - (x0 + x1) / 2) / ((x1 - x0) / 2 + 30)) ** 2 + ((yy - (y0 + y1) / 2) / ((y1 - y0) / 2 + 8)) ** 2 <= 1.15
-    side |= yard
-    side &= ~main
-    return main, side, main | side
 
-
-# ---------------- sprites ----------------
-def shack(seed, roof, w=None, h=None):
-    """A plank shack facing the lane: a tin or tarp roof in the quarter's colour, a curtained door."""
-    R = random.Random(seed)
-    w = w or R.choice([32, 40, 48, 56]); h = h or R.choice([36, 40, 44])
-    cv = Canvas(w + 4, h + 4)
-    roof_h = R.randrange(13, 17)
-    tilt = R.choice([-2, 0, 0, 2])
-    for x in range(w + 4):
-        top = max(0, 2 + (tilt * x) // (w + 4) + abs(tilt))
-        cv.r(x, top, 1, roof_h - top + 2, roof[1]); cv.p(x, top, 'plum')
-        if x % 6 == 0: cv.r(x, top + 1, 1, roof_h - top, roof[0])
-        if x % 6 == 2: cv.p(x, top + 1, roof[2])
-    cv.r(0, roof_h + 2, w + 4, 2, 'plum')
-    if R.random() < .5:                                                   # one patch on the roof
-        x = R.randrange(4, w - 6); cv.r(x, 5, 6, 4, R.choice(['tan', 'slate', 'sand'])); cv.r(x, 5, 6, 1, 'plum')
-    cv.r(2, roof_h + 4, w, h - roof_h - 4, 'plum')                       # plank wall, calm: two plank tones
-    for x in range(3, w + 1, 4):
-        c = 'clay' if (x // 4 + seed) % 3 else 'brown'
-        cv.r(x, roof_h + 4, 3, h - roof_h - 5, c); cv.r(x, roof_h + 4, 1, h - roof_h - 5, 'tan' if c == 'clay' else 'clay')
-    cv.r(2, roof_h + 4, w, 2, 'plum')
-    dx = R.randrange(6, w - 14)                                           # doorway with a cloth curtain
-    cv.r(dx, h - 18, 10, 18, 'plum'); cv.r(dx + 1, h - 17, 8, 17, 'ink')
-    cur = R.choice(['wine', 'navy', 'rose', 'gold', 'leaf'])
-    cv.r(dx + 1, h - 17, 4, 15, cur); cv.r(dx + 1, h - 17, 8, 2, cur)
-    if w > 36:                                                            # small window
-        wx = dx + 14 if dx + 22 < w else dx - 12
-        cv.r(wx, roof_h + 9, 8, 7, 'plum'); cv.r(wx + 1, roof_h + 10, 6, 5, 'night')
-        if R.random() < .6: cv.r(wx + 2, roof_h + 11, 4, 3, 'gold')
-    cv.r(0, h + 1, w + 4, 3, (24, 20, 37, 60))
-    return cv.im
-
-
+# ---------------- sprites kept from the first redraw ----------------
 def palisade(width, gate):
     """A wall of sharpened stakes along the north edge, with a gap for the road."""
     cv = Canvas(width, 30)
@@ -255,7 +237,287 @@ def lantern():
     return cv.im
 
 
-# ---------------- build ----------------
+
+
+# ---------------- new sprites (in the sketch's style) ----------------
+def house(seed, w, h, roof, awning=None, storeys=1, chimney=False, lantern=False, stone=False):
+    """A timber town house seen from the front: shingle roof with moss, plank walls, warm windows."""
+    R = random.Random(seed)
+    cv = Canvas(w, h + 3)
+    rh = R.randrange(16, 21) + (2 if storeys > 1 else 0)
+    d, m, l = roof
+    # roof: rows of shingles, darker at the top, a ridge line, moss in patches
+    for y in range(rh):
+        row = y // 3
+        c = m if y % 3 else d
+        cv.r(1, y + 1, w - 2, 1, c)
+        if y % 3 == 1:
+            off = (row % 2) * 2
+            for x in range(2 + off, w - 2, 4):
+                cv.p(x, y + 1, d)
+                if R.random() < .18: cv.p(x + 1, y + 1, l)
+    cv.r(0, 0, w, 2, 'plum'); cv.r(0, 0, 1, rh + 2, 'plum'); cv.r(w - 1, 0, 1, rh + 2, 'plum')
+    for _ in range(R.randrange(1, 4)):                                   # moss
+        mx, my = R.randrange(3, w - 8), R.randrange(3, rh - 2)
+        for k in range(R.randrange(4, 10)):
+            cv.p(mx + R.randrange(0, 7), my + R.randrange(0, 3), R.choice(['forest', 'leaf', 'deep']))
+    if R.random() < .35:                                                 # a patch of other tin
+        px = R.randrange(4, w - 12); cv.r(px, 4, 9, 5, R.choice(['rust', 'slate', 'brown'])); cv.r(px, 4, 9, 1, 'plum')
+    cv.r(0, rh + 1, w, 2, 'plum'); cv.r(1, rh + 3, w - 2, 1, 'ink')       # eave and its shadow
+    if chimney:
+        cx_ = R.randrange(6, w - 12)
+        cv.r(cx_, 0, 7, 8, 'plum'); cv.r(cx_ + 1, 0, 5, 7, 'clay'); cv.r(cx_ + 1, 0, 5, 1, 'tan')
+    # walls
+    wt, wb = rh + 4, h - 1
+    cv.r(0, wt, w, wb - wt, 'plum')
+    for x in range(1, w - 1, 3):
+        c = 'brown' if (x // 3 + seed) % 3 else 'clay'
+        cv.r(x, wt, 2, wb - wt, c)
+        if R.random() < .2: cv.p(x, R.randrange(wt, wb), 'plum')
+    cv.r(0, wt, 2, wb - wt, 'plum'); cv.r(w - 2, wt, 2, wb - wt, 'plum')    # corner posts
+    floors = [wt]
+    if storeys > 1:
+        mid = wt + (wb - wt) // 2
+        cv.r(0, mid, w, 2, 'plum'); cv.r(0, mid + 2, w, 1, 'brown'); floors.append(mid + 3)
+    if stone:                                                            # stone footing
+        for x in range(0, w, 5):
+            cv.r(x, wb - 5, 4, 2, 'slate'); cv.r(x + 2, wb - 3, 4, 2, 'grey')
+        cv.r(0, wb - 6, w, 1, 'plum')
+    # door on the ground floor
+    dx = R.randrange(5, max(6, w - 15))
+    cv.r(dx, wb - 17, 11, 17, 'plum'); cv.r(dx + 1, wb - 16, 9, 16, 'brown')
+    for x in range(dx + 2, dx + 10, 3): cv.r(x, wb - 15, 1, 15, 'plum')
+    cv.p(dx + 8, wb - 8, 'gold')
+    # windows: lit or dark, one row per floor, keeping clear of the door
+    for fi, ft in enumerate(floors):
+        wy = ft + 4
+        for wx in range(4, w - 9, R.choice([12, 14, 16])):
+            if fi == 0 and dx - 9 < wx < dx + 12: continue
+            if wy + 8 > wb - 2: continue
+            cv.r(wx, wy, 7, 8, 'plum')
+            lit = R.random() < .62
+            cv.r(wx + 1, wy + 1, 5, 6, 'gold' if lit else 'night')
+            if lit: cv.r(wx + 2, wy + 2, 3, 3, 'yellow'); cv.r(wx + 3, wy + 1, 1, 6, 'orange')
+            else: cv.p(wx + 2, wy + 2, 'dusk')
+            cv.r(wx, wy + 8, 7, 1, 'brown')
+    if awning:                                                           # cloth awning over the door, two poles
+        a0, a1 = awning
+        ax0, ax1 = max(1, dx - 6), min(w - 1, dx + 17)
+        ay = wb - 24
+        for x in range(ax0, ax1):
+            stripe = a1 if ((x - ax0) // 3) % 2 else a0
+            cv.r(x, ay, 1, 5, stripe)
+            if (x - ax0) % 3 != 1: cv.p(x, ay + 5, stripe)
+        cv.r(ax0, ay - 1, ax1 - ax0, 1, 'plum')
+        cv.r(ax0, ay + 6, 1, wb - ay - 6, 'plum'); cv.r(ax1 - 1, ay + 6, 1, wb - ay - 6, 'plum')
+    if lantern:
+        lx = dx + 13 if dx + 16 < w else dx - 5
+        cv.r(lx, wb - 20, 3, 1, 'plum'); cv.r(lx, wb - 19, 3, 4, 'orange'); cv.p(lx + 1, wb - 18, 'yellow')
+    cv.r(1, h, w - 2, 3, (24, 20, 37, 80))
+    return cv.im
+
+
+def smoke(seed):
+    R = random.Random(seed); cv = Canvas(26, 34)
+    for i in range(9):
+        r_ = 2 + i // 2; x = 13 + int(3 * math.sin(i * .9)) + i // 3; y = 32 - i * 4
+        circle(cv, x, y, r_, (192, 203, 220, 120 - i * 11))
+    return cv.im
+
+
+def market_tent(seed, cols):
+    """A market stall with a striped canopy, as round the fire in the sketch."""
+    R = random.Random(seed); a0, a1 = cols
+    w, h = 46, 42; cv = Canvas(w, h)
+    for y in range(14):                                                  # canopy, wider at the bottom
+        inset = (13 - y) // 3
+        for x in range(1 + inset, w - 1 - inset):
+            cv.p(x, y + 2, a1 if ((x - inset) // 5) % 2 else a0)
+        cv.p(inset, y + 2, 'plum'); cv.p(w - 1 - inset, y + 2, 'plum')
+    cv.r(4, 1, w - 8, 1, 'plum')
+    for x in range(1, w - 1):                                            # scalloped valance
+        if x % 5 not in (0, 4): cv.p(x, 16, a0 if (x // 5) % 2 else a1)
+    for x in (2, w - 4): cv.r(x, 16, 2, h - 18, 'plum'); cv.r(x, 16, 1, h - 18, 'brown')
+    cv.r(3, 28, w - 6, 8, 'plum'); cv.r(4, 29, w - 8, 6, 'brown'); cv.r(4, 29, w - 8, 1, 'clay')   # counter
+    for x in range(6, w - 8, 5):                                         # goods
+        c = R.choice(['gold', 'red', 'leaf', 'sand', 'peach', 'silver', 'orange', 'cyan'])
+        cv.r(x, 25, 3, 3, c); cv.p(x, 25, 'white' if c in ('silver', 'cyan') else c)
+    cv.r(5, 36, 2, 5, 'plum'); cv.r(w - 7, 36, 2, 5, 'plum')
+    cv.r(2, h - 2, w - 4, 2, (24, 20, 37, 70))
+    return cv.im
+
+
+def pipe_h(length, d=12):
+    cv = Canvas(length, d + 3)
+    shades = ['ink', 'dusk', 'slate', 'grey', 'silver', 'grey', 'slate', 'slate', 'dusk', 'dusk', 'night', 'ink']
+    for i in range(d):
+        cv.r(0, i, length, 1, shades[int(i * len(shades) / d)])
+    for x in range(8, length - 4, 32):                                   # flanges and rivets
+        cv.r(x, 0, 4, d, 'night'); cv.r(x + 1, 0, 1, d, 'grey'); cv.p(x + 2, 2, 'silver'); cv.p(x + 2, d - 3, 'silver')
+    for _ in range(length // 10):
+        x = random.Random(length + _).randrange(0, length); cv.p(x, d // 2 + 1, 'rust')
+    cv.r(0, d, length, 3, (24, 20, 37, 80))
+    return cv.im
+
+
+def pipe_v(length, d=12):
+    return pipe_h(length, d).rotate(90, expand=True)
+
+
+def pipe_outlet(r=17, flow=True, h_extra=26):
+    """A great round pipe mouth with water pouring out."""
+    cv = Canvas(2 * r + 6, 2 * r + 4 + h_extra)
+    cx_, cy_ = r + 3, r + 2
+    circle(cv, cx_, cy_, r + 2, 'ink'); circle(cv, cx_, cy_, r, 'slate'); circle(cv, cx_, cy_, r - 1, 'grey')
+    circle(cv, cx_, cy_, r - 4, 'night'); circle(cv, cx_, cy_ + 1, r - 6, 'ink')
+    for a in range(0, 360, 30):
+        cv.p(cx_ + int((r - 2) * math.cos(math.radians(a))), cy_ + int((r - 2) * math.sin(math.radians(a))), 'silver')
+    if flow:
+        for x in range(cx_ - r + 6, cx_ + r - 5):
+            top = cy_ + int(((r - 6) ** 2 - (x - cx_) ** 2) ** .5 * .6) if abs(x - cx_) < r - 6 else cy_
+            for y in range(top, 2 * r + 2 + h_extra):
+                cv.p(x, y, 'cyan' if (x * 7 + y) % 9 == 0 else ('white' if (x + y * 3) % 17 == 0 else ('blue' if x % 3 else 'navy')))
+    return cv.im
+
+
+def chimney_stack():
+    cv = Canvas(16, 60)
+    cv.r(2, 4, 12, 56, 'plum')
+    for y in range(5, 60, 3):
+        o = (y // 3) % 2 * 2
+        for x in range(3 + o, 13, 4): cv.r(x, y, 3, 2, 'slate' if (x + y) % 3 else 'grey')
+    cv.r(0, 0, 16, 5, 'plum'); cv.r(1, 1, 14, 3, 'dusk'); cv.r(4, 1, 8, 2, 'ink')
+    cv.r(6, 2, 4, 1, 'orange')
+    return cv.im
+
+
+def ink_house():
+    """Wren's stone hall with its iron dome and green-lit windows."""
+    w, h = 104, 100; cv = Canvas(w, h)
+    # dome on the left
+    dcx, dcy, dr = 34, 40, 30
+    for y in range(dcy - dr, dcy + 1):
+        hw = int((dr * dr - (y - dcy) ** 2) ** .5)
+        cv.r(dcx - hw - 1, y, 2 * hw + 2, 1, 'ink')
+        for x in range(dcx - hw, dcx + hw):
+            t = (x - dcx) / max(1, hw)
+            c = 'silver' if t < -.55 else 'grey' if t < -.15 else 'slate' if t < .45 else 'dusk'
+            cv.p(x, y, c)
+    for k in (-18, -6, 6, 18):                                           # ribs
+        for y in range(dcy - dr + 4, dcy):
+            hw = int((dr * dr - (y - dcy) ** 2) ** .5)
+            cv.p(dcx + int(k * hw / dr), y, 'night')
+    cv.r(dcx - 22, dcy - 12, 9, 6, 'ink'); cv.r(dcx - 21, dcy - 11, 7, 4, 'deep')   # a slot in the dome
+    cv.r(dcx - 2, dcy - dr - 6, 4, 6, 'ink'); cv.p(dcx - 1, dcy - dr - 7, 'silver')
+    # main hall roof (slate) on the right
+    for y in range(26, 44):
+        cv.r(58, y, w - 58, 1, 'slate' if y % 3 else 'dusk')
+    cv.r(58, 25, w - 58, 1, 'ink'); cv.r(w - 1, 25, 1, 20, 'ink')
+    # stone walls
+    cv.r(2, 44, w - 2, h - 47, 'ink')
+    for row, y in enumerate(range(45, h - 3, 4)):
+        o = (row % 2) * 4
+        for x in range(3 + o - 8, w - 1, 8):
+            x0, x1 = max(3, x), min(w - 1, x + 7)
+            if x1 > x0: cv.r(x0, y, x1 - x0, 3, 'grey' if (x // 8 + row) % 4 else 'slate'); cv.r(x0, y, x1 - x0, 1, 'silver')
+    cv.r(2, 44, w - 2, 2, 'ink')
+    # green-lit windows (the ink lamps)
+    for wx in (12, 40, 68, 88):
+        cv.r(wx, 54, 9, 12, 'ink'); cv.r(wx + 1, 55, 7, 10, 'leaf'); cv.r(wx + 2, 56, 5, 7, 'green'); cv.r(wx + 4, 55, 1, 10, 'ink')
+        cv.r(wx, 66, 9, 2, 'dusk')
+    for wx in (20, 52, 80):
+        cv.r(wx, 76, 7, 9, 'ink'); cv.r(wx + 1, 77, 5, 7, 'green'); cv.r(wx + 2, 78, 3, 3, 'cyan')
+    # arched door with a banner beside it
+    dx = 60
+    cv.r(dx - 1, 78, 14, h - 81, 'ink'); cv.r(dx, 80, 12, h - 83, 'brown')
+    cv.r(dx + 2, 77, 8, 2, 'ink'); cv.p(dx + 9, 88, 'gold')
+    for x in range(dx + 2, dx + 11, 3): cv.r(x, 81, 1, h - 84, 'plum')
+    cv.r(4, 50, 2, 1, 'ink')
+    cv.r(30, 70, 14, 22, 'ink'); cv.r(31, 70, 12, 20, 'silver'); cv.r(31, 70, 12, 2, 'grey')       # banner with a quill sign
+    for i in range(8): cv.p(33 + i, 86 - i, 'ink')
+    cv.p(32, 87, 'ink'); cv.r(31, 90, 4, 2, 'silver'); cv.r(39, 90, 4, 2, 'silver')
+    cv.r(2, h - 3, w - 2, 3, (24, 20, 37, 90))
+    return cv.im
+
+
+def gate_tower():
+    w, h = 30, 66; cv = Canvas(w, h)
+    for i in range(16):                                                  # pointed slate roof
+        hw = 3 + i * 12 // 16
+        cv.r(15 - hw, i, 2 * hw, 1, 'slate' if i % 3 else 'dusk'); cv.p(15 - hw, i, 'ink'); cv.p(14 + hw, i, 'ink')
+    cv.r(14, 0, 2, 2, 'ink')
+    cv.r(1, 16, 28, 2, 'ink')
+    cv.r(2, 18, 26, h - 21, 'ink')
+    for row, y in enumerate(range(19, h - 3, 4)):
+        for x in range(3 + (row % 2) * 3, 27, 6): cv.r(x, y, 5, 3, 'brown' if (x + row) % 4 else 'clay')
+    cv.r(10, 24, 10, 10, 'ink'); cv.r(11, 25, 8, 8, 'orange'); cv.r(12, 26, 6, 5, 'gold'); cv.r(14, 25, 2, 8, 'ink')
+    cv.r(1, h - 3, 28, 3, (24, 20, 37, 90))
+    return cv.im
+
+
+def boat(seed):
+    R = random.Random(seed); cv = Canvas(40, 16)
+    for x in range(40):
+        t = abs(x - 20) / 20
+        top = 3 + int(t * t * 4); bot = 13 - int(t ** 3 * 6)
+        cv.r(x, top, 1, bot - top, 'plum')
+        if 1 < x < 39: cv.r(x, top + 1, 1, max(0, bot - top - 2), 'brown')
+        if 2 < x < 38: cv.p(x, top + 1, 'clay')
+    for x in range(8, 32, 6): cv.r(x, 6, 2, 4, 'clay')
+    cv.r(12, 5, 16, 2, 'plum')
+    if R.random() < .6: cv.r(4, 9, 32, 1, 'tan')
+    cv.r(2, 14, 36, 2, (18, 20, 37, 90))
+    return cv.im
+
+
+def crane():
+    cv = Canvas(48, 62)
+    cv.r(6, 14, 4, 46, 'plum'); cv.r(7, 14, 2, 45, 'brown')
+    cv.r(18, 26, 4, 34, 'plum'); cv.r(19, 26, 2, 33, 'brown')
+    for i in range(12): cv.p(9 + i, 50 - i * 2, 'plum'); cv.p(9 + i, 30 + i * 2, 'plum')
+    cv.r(2, 12, 46, 4, 'plum'); cv.r(3, 13, 44, 2, 'clay')
+    cv.r(42, 16, 1, 22, 'tan')
+    cv.r(37, 38, 11, 9, 'plum'); cv.r(38, 39, 9, 7, 'brown'); cv.r(38, 39, 9, 1, 'clay')
+    cv.r(0, 58, 28, 4, 'plum'); cv.r(1, 59, 26, 2, 'brown')
+    return cv.im
+
+
+def stake_wall_v(height):
+    """A stake wall running north-south, seen from above: a thin line of posts."""
+    cv = Canvas(10, height)
+    for y in range(0, height, 4):
+        cv.r(1, y, 8, 4, 'plum'); cv.r(2, y, 6, 3, 'brown'); cv.r(3, y, 2, 3, 'clay'); cv.p(4, y, 'tan')
+    return cv.im
+
+
+def cage(seed):
+    cv = Canvas(16, 14)
+    cv.r(0, 0, 16, 2, 'plum'); cv.r(0, 12, 16, 2, 'plum')
+    for x in range(0, 16, 3): cv.r(x, 0, 1, 14, 'slate')
+    cv.r(5, 8, 5, 3, 'slate'); cv.p(10, 8, 'grey'); cv.p(4, 9, 'plum')
+    return cv.im
+
+
+def hiding_cloth():
+    """A dark cloth hung on a frame in Nell's alley: a place to slip behind."""
+    cv = Canvas(26, 30)
+    cv.r(1, 0, 24, 2, 'plum'); cv.r(1, 2, 2, 27, 'plum'); cv.r(23, 2, 2, 27, 'plum')
+    for x in range(4, 22):
+        cv.r(x, 3, 1, 20 + (x * 7) % 5, 'night' if x % 4 else 'dusk')
+    cv.r(0, 28, 26, 2, (24, 20, 37, 80))
+    return cv.im
+
+
+def net_rack():
+    cv = Canvas(34, 24)
+    cv.r(1, 2, 2, 22, 'plum'); cv.r(31, 2, 2, 22, 'plum'); cv.r(0, 2, 34, 2, 'brown')
+    for y in range(5, 20, 3):
+        for x in range(3, 31, 3): cv.p(x + (y // 3) % 2, y, 'tan')
+    for x in range(3, 31, 3): cv.r(x, 4, 1, 15, (228, 166, 114, 160))
+    return cv.im
+
+
+# ---------------- scene ----------------
 class Scene:
     """Sprites sorted by their feet; each one is 'block' (all of it is solid), 'foot' (only its base) or 'walk' (none)."""
     def __init__(self):
@@ -283,220 +545,395 @@ def _paste(im, s, x, y):
     if xa < xb and ya < yb: im.alpha_composite(s.crop((xa - x, ya - y, xb - x, yb - y)), (xa, ya))
 
 
-def ground_image(main, side, R):
-    """Dark, calm dirt off the lanes; light, calm dirt on them; a crisp worn edge between."""
+
+
+# ---------------- ground ----------------
+def col(c): return np.array(C[c][:3], np.uint8)
+
+
+def ellipse(spec, grow=0):
+    cx, cy, rx, ry = spec
+    yy, xx = np.mgrid[0:H, 0:W]
+    return ((xx - cx) / (rx + grow)) ** 2 + ((yy - cy) / (ry + grow)) ** 2 <= 1
+
+
+def wobble(pts, amp=5, seed=0):
+    """Densify a polyline and bend it gently, so roads curve like trodden paths, not ruler lines."""
+    out = []
+    for i, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+        L = math.hypot(x1 - x0, y1 - y0); n = max(1, int(L / 12))
+        nx, ny = -(y1 - y0) / max(L, 1), (x1 - x0) / max(L, 1)
+        for k in range(n):
+            t = k / n
+            a = amp * math.sin(math.pi * t) * math.sin(seed + i * 1.7) + 1.5 * math.sin((x0 + y0) / 9 + k)
+            if i == 0 and k == 0: a = 0
+            out.append((x0 + (x1 - x0) * t + nx * a, y0 + (y1 - y0) * t + ny * a))
+    out.append(pts[-1])
+    return out
+
+
+WIDTH = {'main': .84, 'side': .86, 'alley': .85, 'board': 1}
+
+
+def lane_shapes():
+    return [(wobble(pts, 7 if kind != 'main' else 5, i), int(w * WIDTH[kind]), kind) for i, (pts, w, kind) in enumerate(LANES)]
+
+
+def masks():
+    yy, xx = np.mgrid[0:H, 0:W]
+    m = {k: np.zeros((H, W), bool) for k in ('main', 'side', 'alley', 'board', 'yard')}
+    for pts, w, kind in lane_shapes():
+        m[kind] |= poly_mask(pts, w)
+    m['main'] |= ellipse(PLAZA) | ellipse(FORECOURT)
+    m['side'] |= ellipse(LANDING) | ellipse(TOWER_YARD)
+    m['yard'] |= ellipse(YARD)
+    for (x0, y0, x1, y1) in PIERS:
+        m['board'][y0:y1, x0:x1] = True
+    # each pixel has one kind, in this order of priority
+    m['side'] &= ~m['main']; m['alley'] &= ~(m['main'] | m['side']); m['yard'] &= ~(m['main'] | m['side'] | m['alley'])
+    river = (yy > np.vectorize(river_y)(xx)) | ((xx > np.vectorize(river_x)(yy)) & (yy > RIVER_EAST_TOP))
+    for k in ('main', 'side', 'alley', 'yard'): m[k] &= ~river
+    m['river'] = river
+    m['open'] = m['main'] | m['side'] | m['alley'] | m['board'] | m['yard']
+    return m
+
+
+def cobble(img, mask, stones, mortar, seed, cw=6, ch=4):
+    """Fill mask with irregular cobbles: rows of stones of uneven width, each one colour, lit on top."""
+    rng = np.random.default_rng(seed)
+    pal = np.array([col(s) for s in stones])
+    ys, xs = np.nonzero(mask)
+    if not len(ys): return
+    out = np.zeros((H, W, 3), np.uint8); seam = np.zeros((H, W), bool); top = np.zeros((H, W), bool)
+    y = 0
+    while y < H:
+        rh = int(rng.integers(ch - 1, ch + 2))
+        x = -int(rng.integers(0, cw))
+        while x < W:
+            sw = int(rng.integers(cw - 2, cw + 3))
+            c = pal[rng.integers(0, len(pal))]
+            xa, xb = max(0, x), min(W, x + sw)
+            if xa < xb:
+                out[y:y + rh, xa:xb] = c
+                seam[y:y + rh, xa] = True
+                top[y + 1:y + 2, xa + 1:xb - 1] = True
+                seam[y, xa:xb] = True
+                if rh > 2 and y + rh - 1 < H: seam[y + rh - 1, xa] = True; seam[y, xb - 1] = True      # round the corners
+            x += sw
+        y += rh
+    lit = np.clip(out.astype(int) + 24, 0, 255).astype(np.uint8)
+    out = np.where(top[..., None], lit, out)
+    out[seam] = col(mortar)
+    img[mask] = out[mask]
+
+
+def ground_image(m):
     yy, xx = np.mgrid[0:H, 0:W]
     noise = np.random.default_rng(5).random((H, W))
-    col = lambda c: np.array(C[c][:3], np.uint8)
     img = np.zeros((H, W, 3), np.uint8)
-    img[:] = col('brown')
-    img[noise < .06] = col('plum'); img[(noise > .94)] = col('clay')
-    # grass beyond the palisade and along the outer edge
-    grass = (yy < PALISADE_Y + 22) | (xx < 22) | (xx > W - 22) | (yy > DITCH_Y + 14)
-    g = np.zeros((H, W, 3), np.uint8); g[:] = col('leaf'); g[noise < .08] = col('forest'); g[noise > .95] = col('green')
-    img[grass] = g[grass]
-    # the ditch: a strip of water with muddy banks, crossed by a plank bridge on the main road
-    ditch = np.abs(yy - DITCH_Y - 3 * np.sin(xx / 40.0)) < 7
-    bank = (np.abs(yy - DITCH_Y - 3 * np.sin(xx / 40.0)) < 11) & ~ditch
-    img[bank] = col('plum')
-    w_ = np.zeros((H, W, 3), np.uint8); w_[:] = col('navy'); w_[noise > .9] = col('blue'); w_[(noise > .985)] = col('cyan')
-    img[ditch] = w_[ditch]
-    # lanes: side lanes one shade darker than the main road and square
-    lane = main | side
-    s_ = np.zeros((H, W, 3), np.uint8); s_[:] = col('skin2'); s_[noise < .07] = col('clay'); s_[noise > .96] = col('tan')
-    m_ = np.zeros((H, W, 3), np.uint8); m_[:] = col('tan'); m_[noise < .06] = col('skin2'); m_[noise > .95] = col('sand')
-    img[side] = s_[side]; img[main] = m_[main]
-    # wheel ruts down the main road
-    for rx in (MAIN_X - 9, MAIN_X + 8):
-        rut = (np.abs(xx - rx) < 1) & main & (yy < SQUARE[1] - 64) & (noise < .8)
-        img[rut] = col('skin2')
-    # worn edge: two pixels of darker dirt with pebbles, so the lane's outline is crisp
-    er = np.array(Image.fromarray((lane * 255).astype('uint8')).filter(ImageFilter.MinFilter(5))) > 0
-    edge = lane & ~er
-    img[edge] = col('clay')
-    outer = np.array(Image.fromarray((lane * 255).astype('uint8')).filter(ImageFilter.MaxFilter(3))) > 0
-    rim = outer & ~lane & ~grass
-    img[rim] = col('plum')
-    pebble = edge & (noise > .9)
-    img[pebble] = col('grey')
-    # the square: a ring of packed sand round the fire
-    cx, cy, rx, ry = SQUARE
-    d = ((xx - cx) / 46) ** 2 + ((yy - cy) / 28) ** 2
-    img[(d < 1) & main & (noise > .5)] = col('sand')
-    return Image.fromarray(img).convert('RGBA')
+    # dark earth between the houses, with patches of rough grass
+    img[:] = col('plum'); img[noise > .7] = col('brown'); img[noise < .04] = col('ink')
+    grassy = ndimage.gaussian_filter(np.random.default_rng(9).random((H, W)), 9) > .5
+    g = grassy & (noise > .3)
+    img[g] = col('deep'); img[g & (noise > .85)] = col('forest')
+    # forest floor outside the wall
+    outside = (yy < PALISADE_Y + 12) | (xx < 12)
+    img[outside] = col('deep'); img[outside & (noise > .8)] = col('forest'); img[outside & (noise < .1)] = col('ink')
+    # Hob's yard: dark gravel strewn with scrap
+    yard = m['yard']
+    img[yard] = col('brown'); img[yard & (noise > .6)] = col('plum'); img[yard & (noise > .93)] = col('slate')
+    img[yard & (noise < .03)] = col('rust'); img[yard & (noise > .985)] = col('silver')
+    # roads: main roads light cobble, side lanes darker, Nell's alley darkest
+    cobble(img, m['main'], ['tan', 'clay', 'skin2', 'tan', 'terra'], 'brown', 1)
+    cobble(img, m['side'], ['clay', 'brown', 'skin2', 'clay'], 'plum', 2)
+    cobble(img, m['alley'], ['slate', 'dusk', 'grey', 'slate'], 'ink', 3, cw=5, ch=4)
+    # crisp edge: one dark rim outside every road and a ring of darker stones inside it
+    road = m['main'] | m['side'] | m['alley']
+    inner = ndimage.binary_erosion(road, iterations=1)
+    img[road & ~inner] = col('brown')
+    rim = ndimage.binary_dilation(road, iterations=1) & ~road & ~m['yard'] & ~m['board']
+    img[rim] = col('ink')
+    # the river: deep water, ripples, a stony bank
+    river = m['river']
+    wv = np.zeros((H, W, 3), np.uint8); wv[:] = col('night')
+    wv[(noise > .55)] = col('deep'); wv[((yy + (xx // 9)) % 7 == 0) & (noise > .4)] = col('navy')
+    wv[(noise > .992)] = col('blue')
+    img[river] = wv[river]
+    bank = ndimage.binary_dilation(river, iterations=4) & ~river
+    img[bank] = col('slate'); img[bank & (noise > .6)] = col('grey'); img[bank & (noise < .15)] = col('ink')
+    # cliff above the river in the north-east
+    cliff = (xx > 1104) & (yy <= RIVER_EAST_TOP) & (yy > PALISADE_Y + 30)
+    img[cliff] = col('dusk'); img[cliff & (noise > .7)] = col('slate'); img[cliff & (noise < .2)] = col('night')
+    # plank piers over the water
+    for (x0, y0, x1, y1) in PIERS:
+        horiz = (x1 - x0) > (y1 - y0)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                k = (y - y0) if not horiz else (x - x0)
+                j = (x - x0) if not horiz else (y - y0)
+                c = 'plum' if k % 6 == 0 or j in (0, (x1 - x0 if not horiz else y1 - y0) - 1) else ('clay' if (k // 6) % 2 else 'brown')
+                if k % 6 == 3 and j % 9 == 2: c = 'tan'
+                img[y, x] = col(c)
+    # the square round the fire: a ring of lighter flagstones
+    d = ((xx - FIRE[0]) / 50) ** 2 + ((yy - FIRE[1]) / 30) ** 2
+    ring = (d < 1) & (d > .82) & m['main']
+    img[ring & (noise > .35)] = col('grey')
+    # terraces: stone retaining walls, crossed by stairs where a road meets them
+    face = np.zeros((H, W), bool)
+    for pts in TERRACES:
+        xs = np.arange(pts[0][0], pts[-1][0])
+        ys = np.interp(xs, [p[0] for p in pts], [p[1] for p in pts]).astype(int)
+        for x, y0 in zip(xs, ys):
+            for dy in range(FACE + 2):
+                y = y0 + dy
+                if not (0 <= y < H): continue
+                on_road = road[y, x] or m['board'][y, x]
+                if on_road:                                              # stairs
+                    if dy >= FACE: continue
+                    img[y, x] = col('sand' if dy % 3 == 0 else ('tan' if dy % 3 == 1 else 'clay'))
+                    if not road[y, max(0, x - 2)] or not road[y, min(W - 1, x + 2)]: img[y, x] = col('plum')
+                else:
+                    face[y, x] = True
+                    if dy == 0: img[y, x] = col('grey')
+                    elif dy == 1: img[y, x] = col('ink')
+                    elif dy >= FACE: img[y, x] = col('ink') if dy == FACE else img[y, x]
+                    else:
+                        bx = (x + (dy // 4) * 5) % 10
+                        img[y, x] = col('ink') if bx == 0 or dy % 4 == 1 else col('slate' if (x // 10 + dy // 4) % 3 else 'dusk')
+                        if noise[y, x] > .93: img[y, x] = col('forest')
+    return Image.fromarray(img).convert('RGBA'), face
+
+
+# ---------------- build ----------------
+def lane_points(pts, step):
+    """Points every `step` pixels along a polyline, with the direction there."""
+    out = []; carry = step / 2
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        L = math.hypot(x1 - x0, y1 - y0); t = carry
+        while t < L:
+            out.append((x0 + (x1 - x0) * t / L, y0 + (y1 - y0) * t / L, (x1 - x0) / L, (y1 - y0) / L)); t += step
+        carry = t - L
+    return out
 
 
 def build():
     R = random.Random(41)
-    main, side, lane = masks()
-    base = ground_image(main, side, R)
+    m = masks()
+    base, face = ground_image(m)
     S = Scene()
-    occ = lane.copy()                        # nothing is placed on a lane
-    occ |= np.array(Image.fromarray((lane * 255).astype('uint8')).filter(ImageFilter.MaxFilter(3))) > 0
-    cx, cy, rx, ry = SQUARE
+    yy, xx = np.mgrid[0:H, 0:W]
+    open_ = m['open']
+    occ = ndimage.binary_dilation(open_, iterations=2) | m['river'] | ndimage.binary_dilation(face, iterations=1)
+    occ |= (yy < PALISADE_Y + 30) | (xx < 14) | ((xx > 1100) & (yy < RIVER_EAST_TOP))
+    lamps = []; glows = []
 
     def free(x, y, w, h, pad=1):
-        x0, y0, x1, y1 = max(0, x - pad), max(0, y - pad), min(W, x + w + pad), min(H, y + h + pad)
-        return x0 >= 0 and x1 <= W and not occ[y0:y1, x0:x1].any()
+        x0, y0, x1, y1 = x - pad, y - pad, x + w + pad, y + h + pad
+        if x0 < 0 or y0 < 0 or x1 > W or y1 > H: return False
+        return not occ[y0:y1, x0:x1].any()
 
     def take(x, y, w, h):
         occ[max(0, y):min(H, y + h), max(0, x):min(W, x + w)] = True
 
-    # --- edges: palisade with the gate, trees outside it and round the rim ---
-    S.put(palisade(W, GATE), 0, PALISADE_Y, kind='block'); take(0, PALISADE_Y, W, 30)
-    S.put(watchtower(), GATE[1] + 10, PALISADE_Y - 44, kind='foot'); take(GATE[1] + 10, PALISADE_Y - 44, 40, 76)
-    for x in list(range(-10, GATE[0] - 30, 30)) + list(range(GATE[1] + 60, W, 30)):
-        S.put(tree_sprite(x), x + R.randrange(-5, 6), R.randrange(-16, 4), kind='foot')
-    for y in range(PALISADE_Y + 34, DITCH_Y, 34):
-        for x in (-12, W - 16):
-            S.put(tree_sprite(x + y), x + R.randrange(-3, 4), y + R.randrange(-4, 5), kind='foot')
-    for x in range(-10, W, 30):
-        S.put(tree_sprite(x * 7), x + R.randrange(-5, 6), DITCH_Y + 16 + R.randrange(0, 10), kind='foot')
-    S.put(sign_board(5), MAIN_X - 58, PALISADE_Y - 26, kind='foot')
-    take(0, 0, W, PALISADE_Y + 30); take(0, 0, 24, H); take(W - 24, 0, 24, H); take(0, DITCH_Y - 12, W, H)
+    def place_near(sp, x, y, kind='block', r=60):
+        for d in range(0, r, 3):
+            for (dx, dy) in [(0, 0), (d, 0), (-d, 0), (0, d), (0, -d), (d, d), (-d, -d), (d, -d), (-d, d)]:
+                if free(x + dx, y + dy, sp.width, sp.height, pad=1):
+                    put(sp, x + dx, y + dy, kind=kind); return True
+        return False
 
-    # --- landmarks ---
-    # Mags's square: the fire, her wagon, benches round it, the well
-    S.put(campfire(0), cx - 12, cy - 18, kind='block'); S.put(cook_pot(), cx - 11, cy - 32, kind='foot')
-    S.put(wagon(), cx + 34, cy - 58, kind='foot')
-    for (dx, dy) in [(-62, -8), (-48, 24), (20, 26)]: S.put(bench(), cx + dx, cy + dy, kind='foot')
-    S.put(well(), cx - 80, cy - 52, kind='foot')
-    for (dx, dy) in [(60, 6), (66, 14)]: S.put(BARREL, cx + dx, cy + dy, kind='foot')
-    S.put(CRATE, cx + 54, cy + 20, kind='foot')
-    S.put(rug(4), cx - 30, cy + 34, kind='walk', z=0)
-    # Hob's yard: the scrap heap, junk round it, a cart, a fence on the far side
-    hx0, hy0, hx1, hy1 = HOB_YARD
-    S.put(scrap_heap(), hx0 + 36, hy0 - 10, kind='foot')
-    for (x, y) in [(hx0 + 10, hy0 + 64), (hx0 + 70, hy0 + 92), (hx0 + 20, hy0 + 104)]: S.put(junk_pile(x + y), x, y, kind='foot')
-    S.put(world.cart(), hx0 + 74, hy0 + 30, kind='foot')
-    # Wren's market: bright stalls on the market lane's north side, west of the square, and her table
-    stall_xs = [96, 148, 296, 344]
-    for i, x in enumerate(stall_xs):
-        s = stall_rickety(70 + i); S.put(s, x, 330 - 20 - s.height + 2, kind='block'); take(x, 330 - 20 - s.height, s.width, s.height)
-    S.put(scribe_table(), 200, 330 - 20 - 22, kind='block'); take(200, 330 - 42, 30, 22)
-    S.put(patched_tent(9, ('wine', 'red', 'plum')), 192, 330 - 20 - 36 - 22, kind='block'); take(192, 330 - 78, 48, 36)
-    # Sim's ditch: the drain mouth and its rats
-    S.put(drain_mouth(), DRAIN_X - 20, DITCH_Y - 30, kind='block')
-    for (x, y) in [(DRAIN_X + 24, DITCH_Y - 18), (DRAIN_X - 34, DITCH_Y - 16), (DRAIN_X + 40, DITCH_Y - 14)]: S.put(rat(), x, y, kind='walk')
-    # Brack's post at the gate: a bench and a brazier against the palisade
-    S.put(bench(), MAIN_X - 72, PALISADE_Y + 24, kind='foot')
-    S.put(campfire(1), MAIN_X + 34, PALISADE_Y + 30, kind='block')
+    def put(sp, x, y, kind='block', z=None, claim=True):
+        S.put(sp, x, y, kind=kind, z=z)
+        if claim: take(int(x), int(y), sp.width, sp.height)
 
-    # --- shack rows: each faces the lane below it, in its quarter's colour ---
-    seed = 900
-    rows = []
-    occ_lane = np.array(Image.fromarray((lane * 255).astype('uint8')).filter(ImageFilter.MaxFilter(3))) > 0
-    for pts, w, kind in LANES:
-        if abs(pts[0][1] - pts[-1][1]) > 40: continue        # north-south lanes have no row of their own
-        y_lane = lambda x: np.interp(x, [p[0] for p in pts], [p[1] for p in pts])
-        rows.append((pts, w, y_lane))
-    for pts, w, y_lane in rows:
-        x = pts[0][0] - 10
-        while x < pts[-1][0]:
-            sw = R.choice([40, 48, 56]); sh = R.choice([38, 42, 46])
-            y0_ = int(y_lane(x + sw / 2) - w / 2 - 24)                    # the shack's feet sit on the lane's edge
-            tops = [y0_ + int(np.argmax(occ_lane[y0_:y0_ + 48, c])) for c in range(max(0, x), min(W, x + sw + 4)) if occ_lane[y0_:y0_ + 48, c].any()]
-            if not tops:
-                x += 6; continue
-            front = min(tops) - 1
-            y = front - (sh + 4) + 2
-            if not free(x, y, sw + 4, sh + 1, pad=0) or not free(x, y - 2, sw + 4, 4):
-                x += 6; continue
-            s = shack(seed, ROOFS[quarter(x + sw / 2, front)], sw, sh); seed += 1
-            S.put(s, x, y, kind='block'); take(x - 1, y, sw + 6, sh + 4)
-            if R.random() < .45:                                          # an upper storey built on top, if there is room
-                tw = max(32, sw - R.choice([0, 8, 16])); th = R.choice([30, 34]); tx = x + R.randrange(0, sw - tw + 1)
-                ty = y - th + 12
-                if free(tx, ty, tw + 4, th - 14, pad=1):
-                    S.put(shack(seed + 5000, ROOFS[quarter(x + sw / 2, front)], tw, th), tx, ty, kind='block', z=y + 1); take(tx, ty, tw + 4, th - 8)
-            rows_done = R.random()
-            if rows_done < .4: S.put(R.choice([BARREL, RAINBARREL, CRATE, SACK, POT]), x + R.choice([2, sw - 10]), front - 10, kind='foot')
-            x += sw + 4 + (R.randrange(10, 16) if R.random() < .18 else R.randrange(0, 3))
+    # --- the wall, the gate and the forest outside ---
+    put(palisade(W, GATE), 0, PALISADE_Y)
+    put(gate_tower(), GATE[0] - 30, PALISADE_Y + 30 - 66); put(gate_tower(), GATE[1], PALISADE_Y + 30 - 66)
+    lamps += [(GATE[0] - 15, PALISADE_Y + 6), (GATE[1] + 15, PALISADE_Y + 6)]
+    put(stake_wall_v(520 - PALISADE_Y - 24), 4, PALISADE_Y + 24, kind='block')
+    put(stake_wall_v(RIVER_EAST_TOP - PALISADE_Y - 20), 1098, PALISADE_Y + 24, kind='block')
+    for x in range(-12, W, 22):
+        if GATE[0] - 44 < x < GATE[1] + 18: continue
+        S.put(tree_sprite(x), x + R.randrange(-4, 5), R.randrange(-22, -2), kind='foot')
+    for y in range(PALISADE_Y + 30, 560, 26):
+        S.put(tree_sprite(y * 3), -16 + R.randrange(-3, 4), y + R.randrange(-4, 5), kind='foot')
+    for y in range(PALISADE_Y + 20, RIVER_EAST_TOP - 20, 24):
+        S.put(tree_sprite(y * 5), 1118 + R.randrange(-4, 6), y, kind='foot')
+    for x in range(-10, W, 26):                                          # the far bank
+        S.put(tree_sprite(x * 11), x + R.randrange(-4, 5), H - 30 + R.randrange(0, 8), kind='foot')
 
-    # --- back yards: quiet, a few gardens, tents, washing, a goat pen ---
-    # goat pen in the south-west yard
-    S.put(fence(6), 80, 470, kind='block'); take(76, 462, 60, 60)
-    for (x, y) in [(86, 482), (110, 488)]: S.put(GOAT, x, y, kind='walk')
-    smalls = [lambda sd: veg_patch(sd, 40, 22), lambda sd: lean_to(sd), lambda sd: lean_to(sd + 1),
-              lambda sd: patched_tent(sd, random.Random(sd).choice([('clay', 'tan', 'brown'), ('navy', 'blue', 'night'), ('forest', 'leaf', 'deep')])),
-              lambda sd: junk_pile(sd)]
-    # low fences along the back of some lanes, so each block's edge reads
-    for pts, w, y_lane in rows:
-        for x in range(pts[0][0] + 20, pts[-1][0] - 60, 74):
-            if R.random() < .45: continue
-            n = R.choice([3, 4, 5]); fy = int(y_lane(x + n * 4) + w / 2) + 3
-            if free(x, fy, n * 8 + 2, 14, pad=1): S.put(fence(n), x, fy, kind='block'); take(x, fy, n * 8 + 2, 14)
-    cands = [(x, y) for y in range(PALISADE_Y + 30, DITCH_Y - 20, 4) for x in range(24, W - 60, 4)]
-    R.shuffle(cands); got = 0
-    for (x, y) in cands:
-        if got >= 14: break
-        t = tree_sprite(x * 3 + y)
-        if not free(x + 6, y + 18, 16, 16, pad=2): continue
-        S.put(t, x, y, kind='foot'); take(x + 6, y + 18, 16, 16); got += 1
-    R.shuffle(cands); got = 0
-    for (x, y) in cands:
-        if got >= 30: break
-        sp = R.choice(smalls)(seed); seed += 1
-        if not free(x, y, sp.width, sp.height, pad=3): continue
-        S.put(sp, x, y, kind='block' if sp.height > 14 else 'walk'); take(x, y, sp.width, sp.height); got += 1
-    for (x, y) in [(300, 256), (560, 470), (150, 410)]: S.put(fish_rack(), x, y, kind='foot') if free(x, y, 36, 26) else None
-    # a few living things on the lanes (no collision)
-    for (x, y) in [(cx - 40, cy + 40), (300, 340), (700, 446), (520, 226)]: S.put(CHICKEN, x, y, kind='walk')
-    for (x, y) in [(330, 120), (640, 560)]: S.put(CAT, x, y, kind='walk')
-    for (x, y) in [(MAIN_X + 10, 190), (240, 446)]: S.put(puddle(x), x, y, kind='walk', z=0)
+    # --- Brack's post: inside the gate, brazier and bench under the towers ---
+    put(campfire(1), 534, 66); put(bench(), 488, 72, kind='foot')
+    put(BARREL, 470, 70, kind='foot'); put(CRATE, 650, 70, kind='foot')
+    # the watchtower on the north-east corner, over the cliff
+    put(watchtower(), 1034, 136 - 76 - 10, kind='foot')
+    lamps.append((1050, 110))
 
-    # --- lamps on the main road and the market lane only ---
-    lamps = []
-    for y in range(150, 540, 70):
-        if abs(y - cy) < ry + 6: continue
-        side_ = -1 if (y // 70) % 2 else 1
-        x = MAIN_X + side_ * 30 - 6
-        lamps.append((x, y))
-    for x in range(110, 820, 90):
-        if abs(x - cx) < rx + 10: continue
-        lamps.append((x, 330 + 24))
-    lamps += [(cx - 92, cy - 4), (cx + 88, cy - 2)]
+    # --- Hob's scrap yard: workshop against the wall, chimney, pipes, heaps ---
+    put(house(77, 86, 64, ROOFS['north'], awning=('rust', 'terra'), storeys=1, chimney=False, lantern=True, stone=True), 152, 112 - 64)
+    put(chimney_stack(), 244, 112 - 60, kind='block'); S.put(smoke(3), 240, 112 - 60 - 32, kind='walk', z=999)
+    put(pipe_h(130), 18, 70, kind='block'); put(pipe_v(150), 18, 82, kind='block')
+    S.put(pipe_outlet(15, flow=True, h_extra=12), 28, 150, kind='block'); take(28, 150, 36, 46)
+    put(scrap_heap(), 54, 182 - 50, kind='foot', claim=False); take(60, 160, 70, 30)
+    put(scrap_heap(), 300, 120, kind='foot', claim=False); take(306, 150, 70, 30)
+    for (x, y, sd) in [(84, 236, 1), (322, 214, 2), (140, 262, 3), (180, 246, 4), (110, 116, 5), (70, 210, 6), (330, 250, 7), (150, 210, 8)]:
+        put(junk_pile(sd + 40), x, y, kind='foot', claim=False)
+    put(pipe_h(96), 108, 168, kind='block')                              # a broken length of pipe lying in the yard
+    for (x, y) in [(96, 122), (290, 228), (118, 260)]: put(R.choice([BARREL, CRATE, WOOD]), x, y, kind='foot', claim=False)
+    put(world.cart(), 304, 186, kind='foot')
+    put(CRATE, 216, 112, kind='foot'); put(BARREL, 232, 112, kind='foot')
+    lamps.append((150, 120)); lamps.append((300, 252)); glows.append((196, 122, 50, [1.0, .65, .35], .35))
+
+    # --- Mags's market round the fire ---
+    fx, fy = FIRE
+    put(campfire(0), fx - 12, fy - 18); put(cook_pot(), fx - 11, fy - 34, kind='foot')
+    put(wagon(), 540, 270, kind='foot')
+    for (x, y, i) in [(708, 318, 0), (566, 392, 1), (676, 410, 3), (704, 270, 2), (720, 364, 4), (552, 360, 0)]:
+        if free(x, y - 42, 46, 42, pad=0) or True: put(market_tent(60 + i, AWNINGS[i % 5]), x, y - 42)
+    for (dx, dy) in [(-58, 6), (32, 18), (-30, 30)]: put(bench(), fx + dx, fy + dy, kind='foot')
+    put(well(), 604, 300 - 28, kind='foot')
+    put(BARREL, 610, 318, kind='foot'); put(SACK, 598, 320, kind='walk')
+    for a in range(0, 360, 60):
+        lamps.append((fx + int(124 * math.cos(math.radians(a + 30))), fy + int(80 * math.sin(math.radians(a + 30)))))
+
+    # --- Wren's ink house, its forecourt, her table ---
+    put(ink_house(), 108, 450 - 100)
+    glows.append((150, 412, 70, [.35, 1.0, .5], .35))
+    put(scribe_table(), 120, 456)
+    put(sign_board(4), 220, 426, kind='foot')
+    glows.append((184, 462, 50, [1.0, .7, .4], .35))
+    lamps += [(110, 480), (232, 500)]
+
+    # --- Sim's landing: the sewer mouth spilling into the river, rats and cages ---
+    put(pipe_outlet(20, flow=True, h_extra=32), 100, 616, kind="block")
+    for (x, y) in [(150, 668), (218, 662), (286, 664), (246, 670)]: S.put(rat(), x, y, kind='walk')
+    put(cage(1), 300, 620, kind='foot'); put(cage(2), 316, 626, kind='foot'); put(BARREL, 196, 624, kind='foot')
+    lamps.append((282, 628)); glows.append((250, 640, 46, [1.0, .7, .4], .3))
+
+    # --- Nell's alley: no lamps, a hiding cloth, crates to slip behind ---
+    put(hiding_cloth(), 480, 488, kind='foot'); put(CRATE, 548, 532, kind='foot'); put(CRATE, 560, 536, kind='foot')
+    put(BARREL, 444, 440, kind='foot'); put(RAINBARREL, 604, 536, kind='foot')
+    S.put(lantern(), 512, 520, kind='walk')
+
+    # --- the docks: boats by the piers, a crane, net racks, fish racks ---
+    for (x, y, sd) in [(712, 690, 1), (790, 704, 2), (852, 696, 3), (930, 712, 4), (1050, 680, 5), (1110, 560, 6)]:
+        S.put(boat(sd), x, y, kind='walk')
+    place_near(crane(), 1000, 556, kind='foot')
+    for (x, y) in [(760, 592), (940, 590)]: put(net_rack(), x, y, kind='foot')
+    put(fish_rack(), 850, 588, kind='foot')
+    for (x, y) in [(722, 612), (734, 616), (980, 600)]: put(BARREL, x, y, kind='foot')
+
+    # --- lamps along the main roads ---
+    plaza_near = ellipse(PLAZA, 10)
+    for pts, w, kind in lane_shapes():
+        if kind not in ('main', 'side'): continue
+        step = 66 if kind == 'main' else 130
+        for i, (x, y, dx, dy) in enumerate(lane_points(pts, step)):
+            s = 1 if i % 2 else -1
+            nx, ny = -dy * s, dx * s
+            lx, ly = int(x + nx * (w / 2 + 7)), int(y + ny * (w / 2 + 7))
+            if plaza_near[min(H - 1, max(0, ly)), min(W - 1, max(0, lx))]: continue
+            lamps.append((lx, ly))
     lamp_pts = []
     for (x, y) in lamps:
-        S.put(lamp_post(), x, y - 34, kind='foot'); lamp_pts.append((x + 3, y - 20))
+        if 0 < x < W and 0 < y < H and free(x - 5, y - 4, 10, 6, pad=0) or (x, y) in lamps[:6]:
+            S.put(lamp_post(), x - 6, y - 33, kind='foot'); take(x - 6, y - 8, 12, 10); lamp_pts.append((x, y - 20))
+
+    # --- houses: fronts on the roads, then filling the blocks behind ---
+    dist = ndimage.distance_transform_edt(~open_)
+    seed = 1000
+    grid = [(x, y) for y in range(PALISADE_Y + 30, 690, 4) for x in range(14, W - 40, 4)]
+    for front_max, sizes in [(8, [(80, 72), (72, 68), (64, 64), (56, 60), (48, 56)]),
+                             (8, [(44, 54), (40, 50), (34, 46)]),
+                             (999, [(64, 64), (56, 60), (48, 54), (40, 50), (34, 46), (28, 40)])]:
+        R.shuffle(grid)
+        for (x, y) in grid:
+            for (w, h) in R.sample(sizes, len(sizes)):
+                fx_, fy_ = x + w // 2, y + h + 4
+                if fy_ >= H or x + w > W - 10 or dist[fy_, fx_] > front_max: continue
+                if not free(x, y, w, h + 3, pad=1 if front_max < 99 else 0): continue
+                roof = roof_for(fx_, fy_)
+                front = front_max < 99
+                sp = house(seed, w, h, roof, awning=R.choice(AWNINGS) if R.random() < (.6 if front else .25) else None,
+                           storeys=2 if h >= 60 and R.random() < .65 else 1, chimney=R.random() < .3,
+                           lantern=front and R.random() < .45, stone=R.random() < .3)
+                seed += 1
+                put(sp, x, y)
+                if front and R.random() < .4:
+                    px = x + R.choice([2, w - 10])
+                    if free(px, y + h - 8, 9, 10, pad=0): put(R.choice([BARREL, RAINBARREL, CRATE, SACK, POT]), px, y + h - 8, kind='foot')
+                break
+
+    # --- low fences along the road where no house fronts it, as in the sketch's compounds ---
+    edge = (dist > 3) & (dist < 6)
+    for (x, y) in R.sample(grid, len(grid)):
+        n = R.choice([3, 4, 5]); fw = n * 8 + 2
+        if not edge[min(H - 1, y + 12), min(W - 1, x + fw // 2)]: continue
+        if free(x, y, fw, 14, pad=1): put(fence(n), x, y)
+    # --- small things in the leftover gaps ---
+    cands = [(x, y) for y in range(PALISADE_Y + 34, 690, 3) for x in range(16, W - 40, 3)]
+    R.shuffle(cands); trees = 0; bits = 0
+    for (x, y) in cands:
+        if trees < 16:
+            t = tree_sprite(x * 3 + y)
+            if free(x + 4, y + 10, 20, 24, pad=1):
+                S.put(t, x, y, kind='foot'); take(x + 4, y + 10, 20, 24); trees += 1; continue
+        if bits < 90:
+            sp = R.choice([BARREL, CRATE, SACK, POT, WOOD, BASKET, PLANT, RAINBARREL])
+            if free(x, y, sp.width, sp.height, pad=2):
+                put(sp, x, y, kind='foot'); bits += 1
+    for (x, y) in [(fx - 40, fy + 44), (360, 448), (880, 460), (720, 238)]: S.put(CHICKEN, x, y, kind='walk')
+    for (x, y) in [(430, 116), (520, 560), (980, 630)]: S.put(CAT, x, y, kind='walk')
 
     img, solid = S.render(base)
 
-    # --- covers: washing strung across Nell's lane and the south lane, fading round Bram in the game ---
+    # --- covers: washing strung across a few side lanes ---
     covers = Image.new('RGBA', (W, H))
-    for (x, y, w) in [(500, 196, 70), (580, 192, 80), (680, 196, 74), (760, 194, 60), (300, 418, 70), (560, 416, 64)]:
+    lines = [(380, 104, 64), (720, 106, 70), (880, 94, 60), (400, 646, 70), (560, 636, 60)]
+    for (x, y, w) in lines:
         covers.alpha_composite(laundry_line(w, x + y), (x, y))
-    for (x, y) in [(500, 196), (570, 196), (580, 192), (660, 192), (680, 196), (754, 196), (760, 194), (820, 194)]:
-        pole = Canvas(3, 36); pole.r(0, 0, 3, 36, 'plum'); pole.r(1, 0, 1, 35, 'brown')
-        img.alpha_composite(pole.im, (x - 1, y)) if y + 36 < H else None
+        for px in (x, x + w - 2):
+            pole = Canvas(3, 34); pole.r(0, 0, 3, 34, 'plum'); pole.r(1, 0, 1, 33, 'brown')
+            img.alpha_composite(pole.im, (px - 1, y))
 
-    # --- light: a warm evening, brighter round the fire and the lamps ---
+    # --- light: night, warm round the fire, the lamps and lit windows; Nell's alley stays dark ---
     yy, xx = np.mgrid[0:H, 0:W].astype(float)
-    light = np.ones((H, W, 3)) * np.array([.80, .74, .80])
-    day = np.clip(1 - (yy - 40) / 80, 0, 1)[..., None]
-    light = light * (1 - day) + np.array([1., .97, .92]) * day
+    light = np.ones((H, W, 3)) * np.array([.56, .54, .74])
 
     def pool(x, y, r, c, s):
-        d = np.sqrt((xx - x) ** 2 + ((yy - y) * 1.25) ** 2)
-        return (np.clip(1 - d / r, 0, 1) ** 1.6)[..., None] * np.array(c) * s
-    light += pool(cx, cy - 10, 120, [1.0, .62, .3], .55)
-    for (x, y) in lamp_pts: light += pool(x, y + 14, 44, [1.0, .7, .36], .35)
-    light += pool(MAIN_X + 46, PALISADE_Y + 40, 40, [1., .62, .3], .3)
+        d = np.sqrt((xx - x) ** 2 + ((yy - y) * 1.3) ** 2)
+        return (np.clip(1 - d / r, 0, 1) ** 1.5)[..., None] * np.array(c) * s
+    light += pool(fx, fy - 6, 170, [1.0, .62, .3], .75)
+    for (x, y) in lamp_pts: light += pool(x, y + 16, 62, [1.0, .68, .34], .55)
+    for (x, y, r, c, s) in glows: light += pool(x, y, r, c, s)
+    light += pool(546, PALISADE_Y + 44, 50, [1., .6, .3], .4)            # Brack's brazier
+    arr = np.array(img)
+    warm = ((arr[..., 0] > 240) & (arr[..., 1] > 150) & (arr[..., 2] < 120)).astype(float)   # gold and yellow pixels
+    wg = ndimage.gaussian_filter(warm, 7) * 9
+    light += np.clip(wg, 0, .45)[..., None] * np.array([1.0, .7, .35])
+    alley = ndimage.gaussian_filter(m['alley'].astype(float), 18)
+    dark = np.clip(alley * 2.0, 0, .32) * ~(m['main'] | m['side'])
+    light *= (1 - dark)[..., None]
+    light += pool(516, 540, 34, [.9, .75, .5], .22)                     # Nell's one dim lantern
     light = np.clip(light, 0, 1.35)
-    lit = np.array(img).astype(float); lit[..., :3] *= light
+    lit = arr.astype(float); lit[..., :3] *= light
     ground = Image.fromarray(np.clip(lit, 0, 255).astype('uint8'))
     g = np.zeros((H, W))
-    for (x, y) in lamp_pts + [(cx, cy - 10)]:
-        d = np.sqrt((xx - x) ** 2 + (yy - y) ** 2); g += np.clip(1 - d / 9, 0, 1) ** 2 * .45
+    for (x, y) in lamp_pts + [(fx, fy - 8)]:
+        d = np.sqrt((xx - x) ** 2 + (yy - y) ** 2); g += np.clip(1 - d / 10, 0, 1) ** 2 * .5
     ga = np.array(ground).astype(float); ga[..., :3] += g[..., None] * np.array([255, 170, 80])
     ground = Image.fromarray(np.clip(ga, 0, 255).astype('uint8'))
     cov = np.array(covers).astype(float); cov[..., :3] *= light
     covers = Image.fromarray(np.clip(cov, 0, 255).astype('uint8'))
     lightmap = Image.fromarray(np.clip(light / 1.35 * 255, 0, 255).astype('uint8'), 'RGB')
 
-    walk = lane & ~solid
+    walk = open_ & ~solid
     walk[:, :2] = False; walk[:, -2:] = False
     walk_im = Image.fromarray((walk * 255).astype('uint8')).filter(ImageFilter.MinFilter(7))
+    wk = np.array(walk_im) > 127                                         # keep only ground joined to the market
+    lab, _ = ndimage.label(wk)
+    wk = lab == lab[FIRE[1] + 32, FIRE[0] - 24]
+    walk_im = Image.fromarray((wk * 255).astype('uint8'))
     return ground, covers, lightmap, walk_im
 
 
